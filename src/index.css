@@ -1,0 +1,123 @@
+/* Paleta con contraste AA (>= 4.5:1) sobre el fondo de cada tema */
+:root {
+  color-scheme: light dark;
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --text: #16181d;
+  --muted: #5d6470;
+  --line: #e3e6eb;
+  --accent: #2f6feb;
+  --ok: #167a45;
+  --warn: #9a6700;
+  --bad: #c0392b;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14161a;
+    --surface: #1d2026;
+    --text: #e8eaee;
+    --muted: #9aa2af;
+    --line: #2c313a;
+    --accent: #6ba0ff;
+    --ok: #4ac26b;
+    --warn: #d4a72c;
+    --bad: #f85149;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  line-height: 1.5;
+}
+
+.app {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 2rem 1.25rem 4rem;
+}
+
+.app-header h1 {
+  margin: 0;
+  font-size: 2rem;
+  letter-spacing: -0.02em;
+}
+
+.tagline {
+  margin: 0.25rem 0 1rem;
+  color: var(--muted);
+}
+
+[data-testid='backend-status'] {
+  display: inline-block;
+  margin: 0;
+  padding: 0.35rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+[data-testid='backend-status'][data-state='online'] {
+  border-color: var(--ok);
+  color: var(--ok);
+}
+
+[data-testid='backend-status'][data-state='offline'] {
+  border-color: var(--bad);
+  color: var(--bad);
+}
+
+.modules {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 1rem;
+  list-style: none;
+  margin: 1rem 0 0;
+  padding: 0;
+}
+
+.module {
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.module h3 {
+  margin: 0 0 0.25rem;
+  font-size: 1rem;
+}
+
+.module p {
+  margin: 0 0 0.75rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.chip {
+  display: inline-block;
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+
+.chip[data-state='listo'] {
+  border-color: var(--ok);
+  color: var(--ok);
+}
+
+.chip[data-state='en-progreso'] {
+  border-color: var(--warn);
+  color: var(--warn);
+}

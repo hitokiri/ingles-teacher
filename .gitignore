@@ -1,0 +1,26 @@
+node_modules/
+dist/
+src-tauri/target/
+src-tauri/gen/schemas/
+*.log
+.env
+.env.*
+.DS_Store
+
+# Modelos y diccionarios descargados en tiempo de ejecucion
+models/
+data/models/
+data/voices/
+
+# Pruebas
+test-results/
+playwright-report/
+blob-report/
+coverage/
+
+# Instaladores generados
+instaladores/
+
+# Herramientas locales
+.claude/
+.opencode/
