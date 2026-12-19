@@ -24,3 +24,27 @@ test('muestra los modulos del plan', async ({ page }) => {
   await expect(page.getByTestId('module-conversation')).toBeVisible()
   await expect(page.getByTestId('module-pronunciation')).toContainText('Pendiente')
 })
+
+test('la prueba de micrófono empieza y detiene la escucha', async ({ page }) => {
+  await page.goto('/')
+
+  const button = page.getByTestId('mic-toggle')
+  await expect(button).toHaveText('Empezar a escuchar')
+
+  await button.click()
+  await expect(page.getByTestId('mic-info')).toContainText('Micrófono simulado · 48000 Hz · 1 canal(es)')
+  await expect(button).toHaveText('Detener')
+
+  await button.click()
+  await expect(page.getByTestId('mic-info')).toHaveText('Detenido')
+})
+
+test('el medidor refleja el nivel de audio que emite el backend', async ({ page }) => {
+  await page.goto('/')
+  await page.getByTestId('mic-toggle').click()
+  await expect(page.getByTestId('mic-info')).toContainText('Micrófono simulado')
+
+  await page.evaluate(() => window.__e2e_emit?.('audio-level', { level: 0.5, peak: 0.8 }))
+  await expect(page.getByTestId('mic-level-text')).toHaveText('Nivel: 50%')
+  await expect(page.getByTestId('mic-level')).toHaveAttribute('style', /width: 50%/)
+})

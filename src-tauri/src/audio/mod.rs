@@ -7,6 +7,8 @@
 // Las constantes y el enum se consumen en el spike de audio; por ahora documentan el contrato.
 #![allow(dead_code)]
 
+pub mod capture;
+
 use crate::types::AudioStatus;
 
 /// Frecuencia de trabajo del pipeline (la que piden tanto sherpa-onnx como whisper).

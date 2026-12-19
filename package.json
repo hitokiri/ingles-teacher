@@ -14,6 +14,7 @@
     "test:ui": "vitest --ui",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
+    "security:audit": "node scripts/security-audit.mjs",
     "icono": "tauri icon src-tauri/icons/icon.svg && rm -rf src-tauri/icons/android src-tauri/icons/ios && cp src-tauri/icons/icon.svg public/icon.svg",
     "tauri": "tauri",
     "tauri:dev": "tauri dev",

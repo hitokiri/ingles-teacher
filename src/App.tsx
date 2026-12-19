@@ -1,4 +1,5 @@
 import BackendStatus from './components/BackendStatus'
+import MicTest from './components/MicTest'
 import Home from './pages/Home'
 
 function App() {
@@ -10,6 +11,7 @@ function App() {
         <BackendStatus />
       </header>
       <main>
+        <MicTest />
         <Home />
       </main>
     </div>

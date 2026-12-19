@@ -21,8 +21,45 @@ export interface PartialTranscript {
   is_final: boolean
 }
 
+/** Nivel de audio que emite el backend mientras se escucha. */
+export interface AudioLevel {
+  /** 0..1 */
+  level: number
+  /** Pico desde que empezó la grabación, 0..1 */
+  peak: number
+}
+
+/** Estado de la escucha del micrófono. */
+export interface RecordingState {
+  recording: boolean
+  device: string | null
+  sample_rate: number | null
+  channels: number | null
+}
+
+/** Nombres de los eventos que emite el backend. */
+export const EVENTS = {
+  audioLevel: 'audio-level',
+  recordingState: 'recording-state',
+} as const
+
 export async function health(): Promise<Health> {
   return invoke<Health>('health')
+}
+
+/** Empieza a escuchar el micrófono. */
+export async function startListening(): Promise<RecordingState> {
+  return invoke<RecordingState>('start_listening')
+}
+
+/** Detiene la escucha y libera el micrófono. */
+export async function stopListening(): Promise<void> {
+  await invoke<void>('stop_listening')
+}
+
+/** Si en este momento se está escuchando. */
+export async function isRecording(): Promise<boolean> {
+  return invoke<boolean>('audio_state')
 }
 
 /** Suscripcion a un evento del backend; devuelve la funcion para cancelarla. */

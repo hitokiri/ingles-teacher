@@ -4,6 +4,8 @@ mod audio;
 mod commands;
 mod types;
 
+use commands::AudioState;
+use std::sync::Mutex;
 use tauri::Manager;
 
 fn main() {
@@ -11,6 +13,7 @@ fn main() {
 
     tauri::Builder::default()
         .plugin(tauri_plugin_store::Builder::new().build())
+        .manage(AudioState(Mutex::new(None)))
         .setup(|app| {
             // Los modelos (STT, LLM, voces) viviran en <app_data_dir>/models, como en Handy
             // y en matematicas-teacher. Aqui solo se prepara el directorio.
@@ -19,11 +22,20 @@ fn main() {
                 if let Err(e) = std::fs::create_dir_all(&models) {
                     log::error!("No se pudo crear el directorio de modelos: {}", e);
                 }
-                log::info!("Strata {} arranco (modelos en {})", env!("CARGO_PKG_VERSION"), models.display());
+                log::info!(
+                    "Strata {} arranco (modelos en {})",
+                    env!("CARGO_PKG_VERSION"),
+                    models.display()
+                );
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![commands::health])
+        .invoke_handler(tauri::generate_handler![
+            commands::health,
+            commands::start_listening,
+            commands::stop_listening,
+            commands::audio_state,
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

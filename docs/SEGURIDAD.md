@@ -1,0 +1,120 @@
+# Seguridad — Strata
+
+Revisión de seguridad del proyecto: dependencias, superficie de ataque y decisiones de privacidad.
+Última revisión: 2026-12-19 (scaffold + spike de captura de audio).
+
+---
+
+## 1. Dependencias
+
+Se audian con `npm run security:audit`, que combina dos fuentes:
+
+| Origen | Qué revisa | Resultado (2026-12-19) |
+|---|---|---|
+| `npm audit` | dependencias de JavaScript | 0 vulnerabilidades |
+| OSV (crates.io) | dependencias de Rust (`Cargo.lock`) | 436 paquetes, 0 vulnerabilidades |
+
+El script sale con código 1 si encuentra algo, así se puede usar en CI.
+
+**Dependencias de terceros que entran al proyecto** (todas con auditoría limpia al día de hoy):
+
+| Crate / paquete | Para qué | Riesgo |
+|---|---|---|
+| `tauri` 2.13 | ventana + comandos | bajo, muy usado; requiere mantener al día |
+| `cpal` 0.15 | captura de audio | bajo; solo acceso de lectura al micrófono |
+| `serde` / `serde_json` | serialización | bajo |
+| `tauri-plugin-store` | preferencias | bajo |
+| React / Vite / Playwright | frontend y pruebas | bajo |
+
+Cuando se integren **sherpa-onnx** (STT) y **llama.cpp** (LLM) hay que volver a auditar: son
+dependencias nativas más grandes y con binarios precompilados.
+
+---
+
+## 2. Superficie de ataque
+
+```
+[Micrófono] → Rust (cpal) → memoria → [eventos] → WebView (React)
+                                  ↓
+                        comandos Tauri (invoke)
+```
+
+### 2.1 Content Security Policy
+
+`tauri.conf.json` define una CSP estricta: solo `self`, sin `unsafe-eval`, sin iframes,
+sin conexiones externas. En desarrollo (`devCsp`) se permite `localhost:5173` para el HMR.
+
+### 2.2 Permisos (capabilities)
+
+`src-tauri/capabilities/default.json` solo concede `core:event:allow-listen` y
+`core:event:allow-unlisten`. La ventana **no** tiene acceso a archivos, dialogos,
+portapapeles ni enlaces. Los comandos propios no requieren permisos extra.
+
+### 2.3 Comandos expuestos al frontend
+
+| Comando | Qué hace | Riesgo |
+|---|---|---|
+| `health` | versión y estado de motores | ninguno (solo lectura) |
+| `start_listening` | abre el micrófono | medio: solo se ejecuta con acción explícita del usuario |
+| `stop_listening` | cierra el micrófono | ninguno |
+| `audio_state` | consulta si se está escuchando | ninguno |
+
+Regla: todo comando nuevo que toque disco, red o modelos debe pasar por esta tabla y
+justificarse aquí.
+
+### 2.4 Secretos
+
+- `OPENAI_API_KEY` **nunca** va al repositorio: `.gitignore` incluye `.env` y `.env.*`.
+- El modo nube (futuro) leerá la llave de la variable de entorno, nunca de un archivo del repo.
+- La llave **no** se registra en logs ni se envía a la interfaz.
+
+> **Hallazgo (entorno del usuario, no del repo):** `OPENAI_API_KEY` está definida en texto
+> plano al final de `~/.zshrc`. Recomendación: moverla a un archivo con permisos `600`
+> (p. ej. `~/.config/strata/env`) o guardarla en el Llavero de Accesos de macOS, y cargarla
+> desde ahí. Mientras este en el shell, cualquier proceso que herede el entorno puede leerla.
+
+### 2.5 Audio y privacidad
+
+- El audio **solo vive en memoria** mientras se graba: no se escribe a disco ni se envía a ningún servicio.
+- La captura empieza **solo** con una acción explícita del usuario (botón) y se libera al detenerse
+  o al cerrar la app.
+- La interfaz muestra de forma visible cuando se está escuchando y el nivel de entrada.
+- En macOS el bundle incluye `NSMicrophoneUsageDescription` (`src-tauri/Info.plist`), obligatorio
+  para que el sistema muestre el permiso y no mate la app.
+- Los logs registran el **nombre del dispositivo** y la frecuencia, nunca el contenido del audio.
+
+### 2.6 Red
+
+Por defecto la app **no hace peticiones de red**. Las descargas de modelos (cuando lleguen) irán
+con SHA-256 verificado, como ya hace `matematicas-teacher`. El modo nube será opt-in y la interfaz
+dirá claramente cuándo se manda audio a un servicio externo.
+
+### 2.7 Sistema de archivos
+
+Solo se crea y usa `<app_data_dir>/models`. No hay acceso a archivos del usuario ni diálogo
+de archivo concedido a la ventana.
+
+---
+
+## 3. Pendientes de seguridad
+
+| Pendiente | Prioridad | Nota |
+|---|---|---|
+| Instalar `gitleaks` | media | El hook de git ya lo intenta usar pero no está instalado: `brew install gitleaks` |
+| CI con `npm run security:audit` | media | Evita entrar con dependencias vulnerables |
+| Firmar y notarizar el .app de macOS | media | Sin firma, macOS es más estricto con el micrófono |
+| Auditar sherpa-onnx / llama.cpp al integrarlos | alta | Son nativos y pesados; revisar antes de usarlos |
+| Verificar SHA-256 de todo modelo descargado | alta | Ya es el patrón en `matematicas-teacher` |
+| Revisar permisos de cada capability nueva | media | Añadir solo lo necesario |
+
+---
+
+## 4. Cómo revisar de nuevo
+
+```bash
+npm run security:audit     # npm audit + OSV sobre Cargo.lock
+npm audit                  # solo JavaScript
+cargo audit                # si se prefiere la herramienta oficial de RustSec
+```
+
+Cualquier hallazgo se anota aquí con fecha y decisión (arreglar / aceptar riesgo).

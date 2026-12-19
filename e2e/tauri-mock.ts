@@ -14,6 +14,9 @@ const backendMode = () => {
 }
 
 let listenId = 0
+const listeners = new Map()
+
+const state = { recording: false }
 
 const mockInvoke = (cmd, args) => {
   console.log('[Tauri Mock] invoke:', cmd, args)
@@ -28,12 +31,30 @@ const mockInvoke = (cmd, args) => {
         audio: { stt: false, tts: false },
       })
 
+    case 'start_listening':
+      state.recording = true
+      return Promise.resolve({
+        recording: true,
+        device: 'Micrófono simulado',
+        sample_rate: 48000,
+        channels: 1,
+      })
+
+    case 'stop_listening':
+      state.recording = false
+      return Promise.resolve(undefined)
+
+    case 'audio_state':
+      return Promise.resolve(state.recording)
+
     // La API JS de eventos usa estos comandos internos
     case 'plugin:event|listen':
       listenId += 1
+      listeners.set(args.event, args.handler)
       return Promise.resolve(listenId)
 
     case 'plugin:event|unlisten':
+      listeners.delete(args.event)
       return Promise.resolve(undefined)
 
     default:
@@ -50,10 +71,19 @@ window.__TAURI_INTERNALS__ = {
 window.__TAURI__ = {
   core: { invoke: mockInvoke },
   events: {
-    listen: (event, cb) => Promise.resolve({ unlisten: () => {} }),
+    listen: (event, cb) => {
+      listeners.set(event, cb)
+      return Promise.resolve(() => listeners.delete(event))
+    },
     emit: (event, payload) => {
       console.log('[Tauri Mock] emit:', event, payload)
       return Promise.resolve()
     },
   },
+}
+
+/** Dispara un evento como si lo emitiera el backend: window.__e2e_emit('audio-level', {...}) */
+window.__e2e_emit = (event, payload) => {
+  const handler = listeners.get(event)
+  if (handler) handler({ id: 0, event, payload })
 }

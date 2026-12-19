@@ -1,7 +1,10 @@
 # Plan del proyecto — "ingles-teacher" (repo `ingles-teacher`)
 
 > Nombre de producto: **ingles-teacher** (título de trabajo; el repo es `hitokiri/ingles-teacher`).
-> Estado: planificación. Fecha: 2026-12-19.
+> Estado: en desarrollo. Fecha: 2026-12-19.
+>
+> **Progreso:** scaffold completo (Tauri + React + pruebas) y captura de micrófono con `cpal`
+> funcionando (Fase 0, parcial). La seguridad está documentada en [`docs/SEGURIDAD.md`](SEGURIDAD.md).
 
 ---
 

@@ -12,7 +12,8 @@ Scaffold inicial (Fase 0 del plan):
 - [x] Estructura Tauri v2 + React 19 + TypeScript + Vite
 - [x] Pruebas unitarias (Vitest) y e2e (Playwright) con mock del backend
 - [x] Comando `health` en el backend Rust
-- [ ] Captura de micrófono, VAD y motores de voz (**siguiente paso**: spike de audio)
+- [x] Captura de micrófono con `cpal` + prueba de nivel en la interfaz (Fase 0)
+- [ ] VAD, motores de voz (STT/TTS) y transcripción en vivo
 
 ## Requisitos
 
@@ -31,10 +32,13 @@ npm run dev          # solo frontend (en el navegador el backend no responde)
 ## Pruebas
 
 ```bash
-npm run test:run     # pruebas unitarias (Vitest)
-npm run typecheck    # TypeScript sin emitir
-npm run test:e2e     # pruebas e2e con el backend simulado
+npm run test:run         # pruebas unitarias (Vitest)
+npm run typecheck        # TypeScript sin emitir
+npm run test:e2e         # pruebas e2e con el backend simulado
+npm run security:audit   # vulnerabilidades en dependencias JS y Rust
 ```
+
+La seguridad del proyecto está documentada en [`docs/SEGURIDAD.md`](docs/SEGURIDAD.md).
 
 ## Estructura
 

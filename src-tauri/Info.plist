@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Strata necesita el micrófono para la práctica de pronunciación y conversación.
+	     Sin esta clave macOS mata la app al pedir acceso (Tauri la fusiona con la suya). -->
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Strata usa el micrófono para escuchar cómo pronuncias y practicar la conversación.</string>
+</dict>
+</plist>
