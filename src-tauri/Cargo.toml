@@ -1,5 +1,5 @@
 [package]
-name = "strata"
+name = "ingles-teacher"
 version = "0.1.0"
 description = "Companero para aprender y practicar ingles: pronunciacion, conversacion, vocabulario y juegos"
 authors = ["you"]

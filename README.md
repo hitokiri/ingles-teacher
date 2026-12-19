@@ -1,4 +1,4 @@
-# Strata
+# ingles-teacher
 
 Compañero para **aprender y practicar inglés** que corre en tu computadora: pronunciación,
 conversación, vocabulario, diccionario y juegos. Todo funciona **sin internet**.

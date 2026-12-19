@@ -23,7 +23,7 @@ fn main() {
                     log::error!("No se pudo crear el directorio de modelos: {}", e);
                 }
                 log::info!(
-                    "Strata {} arranco (modelos en {})",
+                    "ingles-teacher {} arranco (modelos en {})",
                     env!("CARGO_PKG_VERSION"),
                     models.display()
                 );

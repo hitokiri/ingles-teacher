@@ -16,7 +16,7 @@ describe('App', () => {
 
     render(<App />)
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Strata' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Inglés Teacher' })).toBeInTheDocument()
     expect(screen.getByRole('status')).toBeInTheDocument()
     for (const m of MODULES) {
       expect(screen.getByTestId(`module-${m.id}`)).toBeInTheDocument()

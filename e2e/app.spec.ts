@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 
 test('la app arranca y muestra el nombre', async ({ page }) => {
   await page.goto('/')
-  await expect(page.getByRole('heading', { level: 1, name: 'Strata' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Inglés Teacher' })).toBeVisible()
 })
 
 test('el backend simulado responde', async ({ page }) => {

@@ -6,7 +6,7 @@ function App() {
   return (
     <div className="app">
       <header className="app-header">
-        <h1>Strata</h1>
+        <h1>Inglés Teacher</h1>
         <p className="tagline">Tu companero para practicar ingles</p>
         <BackendStatus />
       </header>

@@ -1,4 +1,4 @@
-# Seguridad — Strata
+# Seguridad — ingles-teacher
 
 Revisión de seguridad del proyecto: dependencias, superficie de ataque y decisiones de privacidad.
 Última revisión: 2026-12-19 (scaffold + spike de captura de audio).
@@ -70,7 +70,7 @@ justificarse aquí.
 
 > **Hallazgo (entorno del usuario, no del repo):** `OPENAI_API_KEY` está definida en texto
 > plano al final de `~/.zshrc`. Recomendación: moverla a un archivo con permisos `600`
-> (p. ej. `~/.config/strata/env`) o guardarla en el Llavero de Accesos de macOS, y cargarla
+> (p. ej. `~/.config/ingles-teacher/env`) o guardarla en el Llavero de Accesos de macOS, y cargarla
 > desde ahí. Mientras este en el shell, cualquier proceso que herede el entorno puede leerla.
 
 ### 2.5 Audio y privacidad
