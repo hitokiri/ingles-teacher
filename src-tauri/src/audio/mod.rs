@@ -4,6 +4,9 @@
 //! sherpa-onnx / whisper llegan en el spike. Aqui vive la configuracion y el
 //! contrato de los parametros de audio para que frontend y backend hablen lo mismo.
 
+// Las constantes y el enum se consumen en el spike de audio; por ahora documentan el contrato.
+#![allow(dead_code)]
+
 use crate::types::AudioStatus;
 
 /// Frecuencia de trabajo del pipeline (la que piden tanto sherpa-onnx como whisper).
