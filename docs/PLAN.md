@@ -54,7 +54,7 @@ Principios de diseño:
 | M5 | **Vocabulario + SRS** | Palabras nuevas, repaso espaciado (FSRS), contexto de uso | 🟠 P1 |
 | M6 | **Diccionario offline** | Búsqueda, definición, IPA, audio, ejemplos | 🟠 P1 |
 | M7 | **Juegos** | Matching palabra↔imagen, oración↔acción, anagramas, armar diálogos | 🟡 P2 |
-| M8 | **Scoring F2 (alineación forzada)** | Fonemas exactos, GOP, entonación. Entonación/ritmo vía DSP entregado (2026-12-19, `prosody/`); alineación+GOP pendientes con decisión en `docs/FASE2.md` | 🟡 P2 |
+| M8 | **Scoring F2 (alineación forzada)** | Fonemas exactos, GOP, entonación. Entonación/ritmo vía DSP entregado (2026-12-19, `prosody/`); alineación+GOP por letra entregados (2026-12-20, `align/`); pendiente integrar en el score y calibrar umbrales (ver `docs/FASE2.md`) | 🟡 P2 |
 | M9 | **Progreso / perfiles** | Historial de errores por fonema, nivel CEFR, estadísticas | 🟡 P2 |
 | M10 | **Modo nube opcional** | Usar `OPENAI_API_KEY` para STT/LLM si el usuario lo activa | ⚪ P3 |
 
@@ -395,7 +395,8 @@ Diseño: cada juego emite eventos al módulo `progress` (aciertos, errores, tiem
 
 ### Fase 4 — Pronunciación F2 + progreso  🔶 **en marcha**
 - [x] Entonación/ritmo por DSP puro (`prosody/`, 2026-12-19): F0, contorno, % de voz, ppm.
-- [ ] Alineación forzada + GOP vía ONNX (decidido en `docs/FASE2.md`, pendiente).
+- [x] Alineación forzada + GOP vía ONNX (`align/`, 2026-12-20): tiempos y calidad por letra, panel «Tu palabra, letra por letra» (decisión y detalles en `docs/FASE2.md`).
+- [ ] **Integrar la alineación en `score_pronunciation`** y calibrar el umbral GOP con el golden set — incluye reconciliar la contradicción de los dos jueces (score 100/100 con letra marcada como floja a la vez; observada con toma real 2026-12-20, pendiente documentado en `docs/FASE2.md`).
 - Panel de progreso: fonemas difíciles, vocabulario retenido, historial.
 
 ### Fase 5 — Pulido y empaquetado (1–2 semanas)

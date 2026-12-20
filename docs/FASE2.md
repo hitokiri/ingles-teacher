@@ -181,3 +181,34 @@ lo que cambia es la *calidad* (GOP) de las letras estiradas sobre
 silencio, que la UI marca como flacas. Prueba de regresión con el patrón
 exacto del bug (voz + silencio de cola) y la prueba de voz real endurecida
 a cobertura completa.
+
+## PENDIENTE (2026-12-20): los dos jueces se contradicen en la UI
+
+Observado con toma real del usuario: «sheep» puntuó **100/100 «¡Correcta!»**
+(mientras el panel «Tu palabra, letra por letra» marcaba la **«s»** como
+floja —GOP < -4— con el aviso «Una letra sonó lejos de lo esperado»).
+
+Por qué pasa: el score y el panel son **dos jueces independientes**:
+
+| Juez | Qué mide | Veredicto en «sheep» |
+|---|---|---|
+| `score_pronunciation` (Whisper → diccionario CMU) | si lo *transcrito* corresponde a los fonemas esperados | 100/100 |
+| Alineación MMS-FA (GOP por letra) | qué tan bien el *audio* acústicamente sostiene cada letra | «s» floja |
+
+La transcripción puede salir limpia y aun así el modelo acústico no estar
+seguro del primer sonido. La UI muestra los dos bloque a la vez sin
+reconciliarlos, así que al usuario le parece que la app se contradice.
+
+**Cómo resolverlo** (decidir junto con el paso 4 —integrar la alineación en
+`score_pronunciation`— y la calibración del umbral GOP, que hoy sigue
+«a ojo»: la prueba `calibrar_gop_con_voz_sintetica` de `align/engine.rs`
+imprime la distribución real pero aún no se ha corrido para fijar
+`WEAK_GOP`):
+
+1. **Reconciliar las señales**: usar el GOP como insumo del score único
+   (paso 4 del plan) para que haya un solo veredicto, o…
+2. **Mostrar el panel solo cuando el veredicto no es «correct»** (o como
+   detalle plegado), o…
+3. **Como mínimo**, explicar la relación entre ambos bloques en la propia
+   UI («el veredicto usa la transcripción; el panel es un segundo ojo
+   acústico que puede no coincidir»).
