@@ -8,7 +8,7 @@ mod types;
 
 use commands::AudioState;
 use std::sync::Arc;
-use tauri::Manager;
+use tauri::{Manager, RunEvent};
 
 fn main() {
     // Los logs de whisper.cpp/ggml se enrutan por el log crate; se les baja la
@@ -58,6 +58,16 @@ fn main() {
             commands::delete_model,
             commands::transcribe_last,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while running tauri application")
+        .run(|app_handle, event| {
+            // Al salir hay que liberar el modelo de la GPU ANTES de que el
+            // proceso termine: ggml/Metal aborta (GGML_ASSERT sobre los
+            // residency sets) si quedan buffers del whisper en vuelo
+            if let RunEvent::ExitRequested { .. } = event {
+                if let Some(engine) = app_handle.try_state::<Arc<stt::WhisperEngine>>() {
+                    engine.shutdown();
+                }
+            }
+        });
 }

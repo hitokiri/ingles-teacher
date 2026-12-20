@@ -39,6 +39,21 @@ impl WhisperEngine {
         }
     }
 
+    /// Libera el modelo de la GPU antes de que el proceso termine.
+    ///
+    /// ggml/Metal exige que todos los buffers se liberen antes de que el
+    /// dispositivo se destructore al salir del proceso; si no, aborta con
+    /// `GGML_ASSERT([rsets->data count] == 0)`. El contexto vive en el estado
+    /// gestionado de Tauri, que nadie suelta al hacer `exit()`: hay que
+    /// soltarlo a mano. Su `Drop` llama a `whisper_free`.
+    pub fn shutdown(&self) {
+        // Se saca del cache (soltando el lock) y se suelta fuera: el Drop del
+        // contexto corre al final de esta sentencia
+        let cached = self.cached.lock().ok().and_then(|mut cache| cache.take());
+        drop(cached);
+        log::info!("Modelo de reconocimiento liberado");
+    }
+
     /// Transcribe audio mono a 16 kHz. `language` es el idioma que se va a hablar
     /// (por defecto "en": la app es para practicar ingles).
     pub fn transcribe(&self, model_path: &Path, samples: &[f32], language: &str) -> Result<Transcription, String> {
@@ -128,5 +143,31 @@ mod tests {
 
         let error = engine.transcribe(missing, &[], "en").unwrap_err();
         assert!(error.contains("No hay audio"));
+    }
+
+    /// Necesita el modelo descargado (~487 MB). Se corre a mano:
+    ///   cargo test -- --ignored
+    ///
+    /// Verifica que tras `shutdown()` el proceso puede salir sin que ggml/Metal
+    /// aborte en sus destructores estaticos (el crash de los residency sets:
+    /// GGML_ASSERT([rsets->data count] == 0) al cerrar la app).
+    #[test]
+    #[ignore]
+    fn liberar_el_modelo_permitir_una_salida_limpia() {
+        let home = std::env::var("HOME").unwrap_or_default();
+        let model = std::path::Path::new(&home)
+            .join("Library/Application Support/com.ingles.teacher/models/ggml-small.en.bin");
+        if !model.is_file() {
+            eprintln!("Sin modelo descargado; prueba omitida");
+            return;
+        }
+
+        let engine = WhisperEngine::new();
+        // 1 segundo de silencio: basta para cargar el modelo y decodificar
+        let samples = vec![0.0f32; 16_000];
+        let _ = engine.transcribe(&model, &samples, "en");
+
+        engine.shutdown();
+        // Si el modelo siguiera vivo, el proceso abortaria al salir (aqui)
     }
 }
