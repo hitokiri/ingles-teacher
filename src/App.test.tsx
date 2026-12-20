@@ -19,6 +19,7 @@ describe('App', () => {
       }
       if (cmd === 'list_models') return []
       if (cmd === 'list_llm_models') return []
+      if (cmd === 'llm_status') return { available: false, path: null, dir: '/m' }
       if (cmd === 'list_tts_voices') return []
       if (cmd === 'list_input_devices') return [{ name: 'MacBook Pro Microphone', is_default: true }]
       if (cmd === 'audio_state') return { recording: false, level: 0 }
@@ -41,6 +42,7 @@ describe('App', () => {
       }
       if (cmd === 'list_models') return []
       if (cmd === 'list_llm_models') return []
+      if (cmd === 'llm_status') return { available: false, path: null, dir: '/m' }
       if (cmd === 'list_tts_voices') return []
       if (cmd === 'list_input_devices') return []
       if (cmd === 'audio_state') return { recording: false, level: 0 }
@@ -71,6 +73,7 @@ describe('App', () => {
       }
       if (cmd === 'list_models') return []
       if (cmd === 'list_llm_models') return []
+      if (cmd === 'llm_status') return { available: false, path: null, dir: '/m' }
       if (cmd === 'list_tts_voices') return []
       if (cmd === 'list_input_devices') return []
       if (cmd === 'audio_state') return { recording: false, level: 0 }
@@ -87,5 +90,33 @@ describe('App', () => {
     // La práctica se oculta, no se desmonta: la palabra sobrevive
     expect(screen.getByTestId('pron-target')).toHaveValue('three')
     expect(screen.getByTestId('pron-target')).toBeVisible()
+  })
+
+  it('la conversación es una vista aparte que se abre y se cierra', async () => {
+    vi.mocked(invoke).mockImplementation(async (cmd: string) => {
+      if (cmd === 'health') {
+        return { ok: true, version: '0.1.0', os: 'macos', arch: 'aarch64', audio: { stt: false, tts: false } }
+      }
+      if (cmd === 'list_models') return []
+      if (cmd === 'list_llm_models') return []
+      if (cmd === 'llm_status') return { available: false, path: null, dir: '/m' }
+      if (cmd === 'list_tts_voices') return []
+      if (cmd === 'list_input_devices') return []
+      if (cmd === 'audio_state') return { recording: false, level: 0 }
+      return undefined
+    })
+
+    render(<App />)
+
+    await userEvent.click(screen.getByTestId('open-conversation'))
+    expect(screen.getByTestId('conversation-page')).toBeVisible()
+    // Estando dentro, los botones del encabezado sobran
+    expect(screen.queryByTestId('open-conversation')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('open-settings')).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByTestId('conversation-back'))
+    // La vista se oculta (la charla sobrevive) y el encabezado vuelve
+    expect(screen.getByTestId('conversation-page')).not.toBeVisible()
+    expect(screen.getByTestId('open-conversation')).toBeInTheDocument()
   })
 })

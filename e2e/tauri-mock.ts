@@ -278,6 +278,29 @@ const mockInvoke = (cmd, args) => {
       if (state.llmActive === args.id) state.llmActive = null
       return Promise.resolve(undefined)
 
+    case 'llm_status': {
+      // Poner localStorage['__e2e_no_llm__'] = '1' para simular sin modelo
+      const noModel = localStorage.getItem('__e2e_no_llm__') === '1'
+      return Promise.resolve({
+        available: !noModel,
+        path: noModel ? null : '/modelos/e2e/Qwen3.5-2B-Q4_K_M.gguf',
+        dir: '/modelos/e2e',
+      })
+    }
+
+    case 'llm_chat':
+      // El worker real tarda ~1 s y el modelo responde; el mock contesta al
+      // instante y siempre igual (determinista para las pruebas)
+      return Promise.resolve({
+        text: "Hi! I'm doing great, thanks. How was your day?",
+        device: 'GPU (Metal)',
+        tokens_per_second: 46.3,
+      })
+
+    case 'speak':
+      // La síntesis real habla en voz alta; en e2e solo se verifica el contrato
+      return Promise.resolve(undefined)
+
     case 'transcribe_last':
       if (state.downloaded.length === 0) {
         return Promise.reject(

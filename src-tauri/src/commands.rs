@@ -313,6 +313,21 @@ pub async fn speak_reference(text: String, voice: Option<String>, rate: Option<i
         .map_err(|e| format!("No se pudo pronunciar: {e}"))?
 }
 
+/// Pronuncia cualquier texto con la síntesis local (sin red): es el motor
+/// genérico del que habla `speak_reference`, y lo usan las respuestas del
+/// compañero para que las «lea en voz alta» con la voz y el ritmo elegidos
+/// en Configuración.
+#[tauri::command]
+pub async fn speak(text: String, voice: Option<String>, rate: Option<i32>) -> Result<(), String> {
+    let clean = tts::sanitize(&text);
+    if clean.is_empty() {
+        return Err("No hay texto que pronunciar".to_string())
+    }
+    tauri::async_runtime::spawn_blocking(move || tts::speak(&clean, voice.as_deref(), rate))
+        .await
+        .map_err(|e| format!("No se pudo pronunciar: {e}"))?
+}
+
 /// Las voces inglesas que la síntesis local puede usar (para la sección
 /// de configuración). En plataformas sin síntesis local devuelve un error
 /// claro en vez de una lista vacía que parezca un fallo raro.

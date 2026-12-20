@@ -76,6 +76,7 @@ fn main() {
             commands::align_pronunciation,
             commands::analyze_prosody,
             commands::speak_reference,
+            commands::speak,
             commands::list_tts_voices,
             commands::get_last_recording,
             commands::list_llm_models,

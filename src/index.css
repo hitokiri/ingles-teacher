@@ -216,7 +216,8 @@ h3 {
 
 .mic-test button,
 .models button,
-.pronunciation button {
+.pronunciation button,
+.conversation button {
   padding: 0.55rem 1.1rem;
   border: 1px solid transparent;
   border-radius: 10px;
@@ -231,20 +232,23 @@ h3 {
 
 .mic-test button:hover:not(:disabled),
 .models button:hover:not(:disabled),
-.pronunciation button:hover:not(:disabled) {
+.pronunciation button:hover:not(:disabled),
+.conversation button:hover:not(:disabled) {
   background: var(--accent-strong);
 }
 
 .mic-test button:active:not(:disabled),
 .models button:active:not(:disabled),
-.pronunciation button:active:not(:disabled) {
+.pronunciation button:active:not(:disabled),
+.conversation button:active:not(:disabled) {
   transform: translateY(1px);
 }
 
 /* Acción secundaria: mismo peso táctil, sin competir con la principal */
 .mic-test button.btn-secondary,
 .models button.btn-secondary,
-.pronunciation button.btn-secondary {
+.pronunciation button.btn-secondary,
+.conversation button.btn-secondary {
   background: var(--surface);
   border-color: var(--line-strong);
   color: var(--text);
@@ -252,7 +256,8 @@ h3 {
 
 .mic-test button.btn-secondary:hover:not(:disabled),
 .models button.btn-secondary:hover:not(:disabled),
-.pronunciation button.btn-secondary:hover:not(:disabled) {
+.pronunciation button.btn-secondary:hover:not(:disabled),
+.conversation button.btn-secondary:hover:not(:disabled) {
   background: var(--accent-tint);
   border-color: var(--accent);
   color: var(--accent);
@@ -261,14 +266,16 @@ h3 {
 @media (prefers-color-scheme: dark) {
   .mic-test button.btn-secondary:hover:not(:disabled),
   .models button.btn-secondary:hover:not(:disabled),
-  .pronunciation button.btn-secondary:hover:not(:disabled) {
+  .pronunciation button.btn-secondary:hover:not(:disabled),
+  .conversation button.btn-secondary:hover:not(:disabled) {
     color: var(--accent-strong);
   }
 }
 
 .mic-test button:disabled,
 .models button:disabled,
-.pronunciation button:disabled {
+.pronunciation button:disabled,
+.conversation button:disabled {
   opacity: 0.55;
   cursor: progress;
   transform: none;
@@ -663,7 +670,16 @@ h3 {
   gap: 0.75rem;
 }
 
-.settings-page-header {
+/* Los botones de acción del encabezado (conversar y configuración) */
+.app-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.settings-page-header,
+.conversation-page-header {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -672,7 +688,8 @@ h3 {
   margin-bottom: 1.25rem;
 }
 
-.settings-page-header h2 {
+.settings-page-header h2,
+.conversation-page-header h2 {
   margin: 0;
   font-size: 1.5rem;
   font-weight: 700;
@@ -701,7 +718,8 @@ h3 {
   font-size: 1.0625rem;
 }
 
-.settings-page .btn-secondary {
+.settings-page .btn-secondary,
+.conversation-page .btn-secondary {
   padding: 0.45rem 0.95rem;
   border: 1px solid var(--line-strong);
   border-radius: 10px;
@@ -712,7 +730,8 @@ h3 {
   cursor: pointer;
 }
 
-.settings-page .btn-secondary:hover {
+.settings-page .btn-secondary:hover,
+.conversation-page .btn-secondary:hover {
   border-color: var(--accent);
 }
 
@@ -853,4 +872,117 @@ h3 {
   border-color: var(--warn);
   color: var(--warn);
   text-decoration: underline wavy;
+}
+
+/* --- Conversación con el compañero (vista aparte, M4) --- */
+
+/* Aviso de «falta el modelo»: guía amable, no error rojo — no es un
+   fallo, es un paso que falta */
+.conversation-notice {
+  margin: 0.25rem 0 0;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--accent-tint);
+}
+
+.conversation-notice p {
+  margin: 0 0 0.75rem;
+}
+
+/* Burbujas del chat: tú a la derecha (tinte de acento), el compañero a
+   la izquierda (superficie), como en cualquier charla. El chat se
+   desplaza y App lo mantiene abajo: lo nuevo siempre se ve */
+.chat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  max-height: 46vh;
+  margin-top: 0.5rem;
+  padding: 0.25rem 0.1rem;
+  overflow-y: auto;
+}
+
+.chat-msg {
+  display: flex;
+}
+
+.chat-msg-user {
+  justify-content: flex-end;
+}
+
+.chat-msg-assistant {
+  justify-content: flex-start;
+}
+
+.chat-bubble {
+  max-width: min(80%, 34rem);
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.chat-msg-user .chat-bubble {
+  background: var(--accent-tint);
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.chat-bubble p {
+  margin: 0;
+}
+
+.chat-msg-foot {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.45rem;
+}
+
+/* El botón de leer en voz alta: compacto, sin competir con la acción
+   principal. La especificidad (.conversation button.chat-speak) gana a
+   la del grupo de botones sin importar el orden */
+.conversation button.chat-speak {
+  padding: 0.25rem 0.7rem;
+  font-size: 0.8125rem;
+}
+
+/* Hardware y velocidad con que respondió el compañero (transparencia) */
+.chat-meta {
+  font-size: 0.75rem;
+}
+
+/* Fila de mensaje: el input estira, las acciones a la derecha */
+.chat-form {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.9rem;
+}
+
+.chat-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.55rem 0.9rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9375rem;
+  transition: border-color 120ms ease;
+}
+
+.chat-form input:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.chat-form input::placeholder {
+  color: var(--muted);
+}
+
+.chat-form input:disabled {
+  opacity: 0.55;
+  cursor: progress;
 }

@@ -282,6 +282,37 @@ export async function deleteLlmModel(id: string): Promise<void> {
   await invoke<void>('delete_llm_model', { id })
 }
 
+/** Estado del modelo de conversación (comando `llm_status`): barato, solo mira el disco. */
+export interface LlmStatus {
+  available: boolean
+  path: string | null
+  dir: string
+}
+
+/** Un turno de la conversación: quien practica («user») o el compañero («assistant»). */
+export interface LlmTurn {
+  role: 'user' | 'assistant'
+  text: string
+}
+
+/** Respuesta del compañero, con el hardware donde corrió. */
+export interface LlmReply {
+  text: string
+  /** «GPU (Metal)» o «CPU» */
+  device: string
+  tokens_per_second: number
+}
+
+/** ¿Hay modelo de conversación instalado? */
+export async function llmStatus(): Promise<LlmStatus> {
+  return invoke<LlmStatus>('llm_status')
+}
+
+/** Manda los turnos previos y recibe la respuesta del compañero (modelo local). */
+export async function llmChat(turns: LlmTurn[]): Promise<LlmReply> {
+  return invoke<LlmReply>('llm_chat', { turns })
+}
+
 /** Transcribe lo último grabado con el modelo activo. */
 export async function transcribeLast(language?: string): Promise<Transcription> {
   return invoke<Transcription>('transcribe_last', { language: language ?? null })
@@ -335,6 +366,13 @@ export async function alignPronunciation(target: string): Promise<Alignment> {
 /** Pronuncia la palabra modelo con la síntesis local del sistema (sin red). */
 export async function speakReference(text: string, voice?: string | null, rate?: number): Promise<void> {
   return invoke<void>('speak_reference', { text, voice: voice ?? null, rate: rate ?? null })
+}
+
+/** Pronuncia cualquier texto con la síntesis local (sin red): el motor
+ *  genérico que lee las respuestas del compañero con la voz y el ritmo
+ *  elegidos en Configuración. */
+export async function speak(text: string, voice?: string | null, rate?: number): Promise<void> {
+  return invoke<void>('speak', { text, voice: voice ?? null, rate: rate ?? null })
 }
 
 /** Las voces inglesas disponibles para el audio de referencia. */

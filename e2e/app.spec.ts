@@ -162,6 +162,56 @@ test('el catálogo de conversación muestra bondades y debilidades y se puede de
   await expect(modelo).toContainText('En uso')
 })
 
+test('conversar: escribir, enviar y recibir la respuesta del compañero', async ({ page }) => {
+  await page.goto('/')
+  await page.getByTestId('open-conversation').click()
+  await expect(page.getByTestId('conversation-page')).toBeVisible()
+
+  await page.getByTestId('chat-input').fill('Hello!')
+  await page.getByTestId('chat-send').click()
+
+  await expect(page.getByTestId('chat-msg-0')).toContainText('Hello!')
+  await expect(page.getByTestId('chat-msg-1')).toContainText('How was your day?', { timeout: 5000 })
+  // El hardware y la velocidad con que respondió
+  await expect(page.getByTestId('chat-msg-1')).toContainText('GPU (Metal)')
+  // Se puede pedir que la lea en voz alta (la respuesta es el mensaje 1)
+  await expect(page.getByTestId('chat-speak-1')).toBeVisible()
+})
+
+test('conversar: el fin de turno transcribe y responde sin pulsar nada', async ({ page }) => {
+  await page.goto('/')
+
+  // Hablar necesita el modelo de reconocimiento (vive en Configuración)
+  await page.getByTestId('open-settings').click()
+  await page.getByTestId('model-tiny').getByRole('button', { name: 'Descargar' }).click()
+  await expect(page.getByTestId('models-note')).toContainText('descargado', { timeout: 5000 })
+  await page.getByTestId('settings-back').click()
+
+  await page.getByTestId('open-conversation').click()
+  await page.getByTestId('chat-mic').click()
+  await expect(page.getByTestId('chat-mic')).toHaveText('Detener')
+
+  // El VAD simulado termina el turno por pausa
+  await page.evaluate(() =>
+    window.__e2e_emit?.('turn-complete', { reason: 'silence', speech_ms: 1200, total_ms: 3000 }),
+  )
+
+  // Lo «escuchado» por el mock se transcribe y el compañero responde solo
+  await expect(page.getByTestId('chat-msg-0')).toContainText('Hola, mundo.')
+  await expect(page.getByTestId('chat-msg-1')).toContainText('How was your day?', { timeout: 5000 })
+  await expect(page.getByTestId('chat-mic')).toContainText('Hablar')
+})
+
+test('sin modelo de conversación la vista guía a Configuración', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('__e2e_no_llm__', '1'))
+  await page.goto('/')
+  await page.getByTestId('open-conversation').click()
+
+  await expect(page.getByTestId('conversation-no-model')).toBeVisible()
+  await page.getByTestId('conversation-open-settings').click()
+  await expect(page.getByTestId('settings-page')).toBeVisible()
+})
+
 test('grabar, parar y transcribir muestra el texto reconocido', async ({ page }) => {
   await page.goto('/')
 

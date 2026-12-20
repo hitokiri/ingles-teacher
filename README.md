@@ -12,12 +12,13 @@ nunca sale de tu máquina y los modelos se descargan una sola vez, con verificac
 
 ## Estado actual
 
-Fase 0 completa, Fase 1 entregada, prosodia (F2) en marcha y el motor de
-conversación (M4, backend) con su catálogo de modelos de descarga.
+Fase 0 completa, Fase 1 entregada, prosodia (F2) en marcha y la conversación
+con el compañero (M4): motor local con catálogo de modelos e interfaz para
+hablar o escribir.
 Validado en hardware real (Apple M4 Pro, macOS, micrófono integrado):
 
 - [x] Estructura Tauri v2 + React 19 + TypeScript + Vite
-- [x] Pruebas unitarias (Vitest, 65), e2e (Playwright, 23) y Rust (cargo test,
+- [x] Pruebas unitarias (Vitest, 71), e2e (Playwright, 26) y Rust (cargo test,
       96 de la app + 7 del worker) con mock del backend
 - [x] Captura de micrófono con `cpal` + medidor de nivel en la interfaz
 - [x] Fin de turno por VAD de energía (silencio ≥ 700 ms, voz mín 200 ms, máx 20 s) → evento `turn-complete`
@@ -35,7 +36,11 @@ Validado en hardware real (Apple M4 Pro, macOS, micrófono integrado):
 - [x] Conversación con el compañero (M4): motor de inferencia local (worker
       aparte, llama.cpp con Metal) y catálogo de modelos Qwen3.5 descargables
       con sus bondades y debilidades
-- [ ] Bucle de conversación en la interfaz, vocabulario + SRS, diccionario offline, juegos
+- [x] Conversación con el compañero en la interfaz: hablar (micrófono + fin de
+      turno por VAD) o escribir, transcribir y recibir respuesta del modelo
+      local, con lectura TTS de sus respuestas
+- [ ] Streaming de transcripción en vivo, correcciones en tarjeta propia,
+      vocabulario + SRS, diccionario offline, juegos
 - [ ] Alineación forzada ONNX + GOP (el pendiente grande de F2; decisión y medidas en
       [`docs/FASE2.md`](docs/FASE2.md))
 
