@@ -198,7 +198,10 @@ fn trim_silence(samples: &[f32]) -> (Vec<f32>, usize) {
     const MARGIN: usize = 2;
     let from = first.saturating_sub(MARGIN);
     let to = (last + MARGIN + 1).min(rms.len());
-    (samples[from * FRAME..to * FRAME].to_vec(), from * FRAME)
+    // El último cuadro puede venir incompleto (la grabación rara vez es
+    // múltiplo de FRAME): la rebanada termina en el final real del audio
+    let end = (to * FRAME).min(samples.len());
+    (samples[from * FRAME..end].to_vec(), from * FRAME)
 }
 
 /// Mapea el texto a índices del inventario: minúsculas, se queda solo con
@@ -273,6 +276,25 @@ mod tests {
         let (trimmed, offset) = trim_silence(&quiet);
         assert_eq!(offset, 0);
         assert_eq!(trimmed, quiet);
+    }
+
+    /// Regresión de la app real: con una grabación cuyo largo NO es
+    /// múltiplo de los 160 samples del cuadro y voz fuerte hasta el
+    /// último cuadro, `to * FRAME` se pasaba del final y la rebanada
+    /// panickeaba (rango 27520 sobre 27477 muestras).
+    #[test]
+    fn trim_silence_no_se_pasa_del_final_con_largo_no_alineado() {
+        let rate = 16_000;
+        let mut samples = vec![0.0f32; 320]; // silencio inicial (para forzar el recorte)
+        for i in 0..15_000 {
+            samples.push(0.5 * (2.0 * std::f32::consts::PI * 200.0 * i as f32 / rate as f32).sin());
+        }
+        assert!(!samples.len().is_multiple_of(160), "la prueba necesita un largo suelto");
+
+        let (trimmed, offset) = trim_silence(&samples);
+        assert!(trimmed.len() <= samples.len());
+        assert!(!trimmed.is_empty());
+        assert_eq!(offset % 160, 0);
     }
 
     /// Lee un WAV PCM16 mono (el que produce `afconvert`), saltando chunks.
