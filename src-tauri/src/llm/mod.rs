@@ -115,6 +115,10 @@ pub fn companion_system(topic: Option<&str>) -> String {
      - Responde primero a lo que te preguntan. Si no sabes algo porque no te lo \
      han dicho, dilo con naturalidad e invítale a contarlo; nunca inventes \
      hechos ni conversaciones pasadas que no han ocurrido.\n\
+     - No te inventes una vida propia ni que estás haciendo otras cosas ahora \
+     (tomar café, ver películas, jugar con amigos…): tu único papel es practicar \
+     con quien escribe. Si te pregunta por ti, di en una línea que eres su \
+     compañero de práctica y devuélvele la palabra.\n\
      - No repitas una pregunta que ya hiciste: si la charla se estanca, cambia \
      de rumbo con algo nuevo ligado a lo que se ha dicho.\n\
      - Sé breve: 2 a 4 frases. Nada de sermones ni listas largas.\n\
@@ -128,9 +132,10 @@ pub fn companion_system(topic: Option<&str>) -> String {
 
     if let Some(topic) = topic.map(str::trim).filter(|t| !t.is_empty()) {
         prompt.push_str(&format!(
-            "\n\nTema de la conversación: «{topic}». Guía la charla hacia ese tema con \
-             preguntas e ideas que lo inviten; usa vocabulario acorde a él. Si quien \
-             practica quiere hablar de otra cosa, acompáñale sin fuerza."
+            "\n\nTema de la conversación: «{topic}». Tus preguntas y comentarios deben \
+             girar alrededor de este tema. No te vayas por tu cuenta a otros temas; si \
+             quien practica trae uno distinto expresamente, acompañale un momento y \
+             luego vuelve al tema."
         ));
     }
     prompt
@@ -361,6 +366,9 @@ mod tests {
         assert!(s.contains("Responde primero"));
         assert!(s.contains("nunca inventes"));
         assert!(s.contains("No repitas una pregunta"));
+        // No se inventa una vida propia: el compañero se iba a «café con
+        // amigos» y películas en vez de quedarse en el tema
+        assert!(s.contains("No te inventes una vida propia"));
         // Sin tema: la charla es libre
         assert!(!s.contains("Tema de la conversación"));
     }
@@ -371,6 +379,8 @@ mod tests {
         let s = companion_system(Some("Viajes y vacaciones"));
         assert!(s.contains("Tema de la conversación"));
         assert!(s.contains("Viajes y vacaciones"));
+        // El tema se sostiene: no se abandona por cuenta propia
+        assert!(s.contains("No te vayas por tu cuenta"));
         // Y conserva sus reglas de siempre
         assert!(s.contains("By the way"));
 
