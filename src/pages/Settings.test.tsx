@@ -30,11 +30,13 @@ describe('Settings (panel aparte)', () => {
     })
   })
 
-  it('reúne las tres secciones: micrófono, voz y modelos', async () => {
+  it('reúne las tres secciones: micrófono (con su prueba), voz y modelos', async () => {
     render(<Settings onBack={() => {}} />)
 
     await waitFor(() => expect(screen.getByTestId('settings-page')).toBeInTheDocument())
     expect(screen.getByTestId('settings-mic')).toBeVisible()
+    // Elegir y comprobar el micrófono en el mismo lugar
+    expect(screen.getByTestId('mic-toggle')).toBeVisible()
     expect(screen.getByTestId('settings-voice')).toBeVisible()
     expect(screen.getByTestId('model-tiny')).toBeVisible()
   })

@@ -35,6 +35,7 @@ test('muestra los modulos del plan', async ({ page }) => {
 
 test('la prueba de micrófono empieza y detiene la escucha', async ({ page }) => {
   await page.goto('/')
+  await openSettings(page)
 
   const button = page.getByTestId('mic-toggle')
   await expect(button).toHaveText('Empezar a escuchar')
@@ -53,6 +54,7 @@ test('la prueba de micrófono empieza y detiene la escucha', async ({ page }) =>
 
 test('el medidor refleja el nivel de audio que emite el backend', async ({ page }) => {
   await page.goto('/')
+  await openSettings(page)
   await page.getByTestId('mic-toggle').click()
   await expect(page.getByTestId('mic-info')).toContainText('Micrófono simulado')
 
@@ -63,6 +65,7 @@ test('el medidor refleja el nivel de audio que emite el backend', async ({ page 
 
 test('el fin de turno del VAD detiene la escucha solo', async ({ page }) => {
   await page.goto('/')
+  await openSettings(page)
   const button = page.getByTestId('mic-toggle')
   await button.click()
   await expect(button).toHaveText('Detener')
@@ -127,11 +130,11 @@ test('cancelar una descarga la detiene y avisa', async ({ page }) => {
 test('grabar, parar y transcribir muestra el texto reconocido', async ({ page }) => {
   await page.goto('/')
 
-  // La transcripcion necesita un modelo descargado (vive en Configuración)
+  // La transcripcion necesita un modelo descargado; la prueba de micrófono
+  // vive en esta misma vista, así que no hace salir ni entrar
   await openSettings(page)
   await page.getByTestId('model-tiny').getByRole('button', { name: 'Descargar' }).click()
   await expect(page.getByTestId('models-note')).toContainText('descargado', { timeout: 5000 })
-  await page.getByTestId('settings-back').click()
 
   await page.getByTestId('mic-toggle').click()
   await expect(page.getByTestId('mic-toggle')).toHaveText('Detener')
@@ -144,6 +147,7 @@ test('grabar, parar y transcribir muestra el texto reconocido', async ({ page })
 
 test('transcribir sin modelo avisa del error', async ({ page }) => {
   await page.goto('/')
+  await openSettings(page)
 
   await page.getByTestId('mic-toggle').click()
   await page.getByTestId('mic-toggle').click()
@@ -287,7 +291,9 @@ test('la configuración se abre desde el encabezado, es una vista aparte y vuelv
 
   await page.getByTestId('settings-back').click()
   await expect(page.getByTestId('settings-page')).toHaveCount(0)
-  await expect(page.getByTestId('mic-toggle')).toBeVisible()
+  // La página principal queda con la práctica y el mapa de módulos
+  await expect(page.getByTestId('pron-target')).toBeVisible()
+  await expect(page.getByTestId('mic-toggle')).toHaveCount(0)
 })
 
 test('el micrófono elegido en configuración se lista y persiste', async ({ page }) => {

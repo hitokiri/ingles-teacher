@@ -55,6 +55,8 @@ describe('App', () => {
 
     await userEvent.click(screen.getByTestId('settings-back'))
     expect(screen.queryByTestId('settings-page')).not.toBeInTheDocument()
-    expect(screen.getByTestId('mic-toggle')).toBeInTheDocument()
+    // La prueba de micrófono vive en la vista de configuración, no en la principal
+    expect(screen.queryByTestId('mic-toggle')).not.toBeInTheDocument()
+    expect(screen.getByTestId('pron-target')).toBeInTheDocument()
   })
 })

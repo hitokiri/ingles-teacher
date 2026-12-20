@@ -620,6 +620,22 @@ h3 {
   font-weight: 650;
 }
 
+/* La prueba de micrófono vive dentro de la tarjeta de Audio: se funde
+   con ella (sin borde ni sombra propias) y su título baja de nivel */
+.settings .mic-test {
+  margin: 1rem 0 0;
+  padding: 1rem 0 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.settings .mic-test h2 {
+  font-size: 1.0625rem;
+}
+
 .settings-page .btn-secondary {
   padding: 0.45rem 0.95rem;
   border: 1px solid var(--line-strong);

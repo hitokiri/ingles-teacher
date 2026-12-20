@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import BackendStatus from './components/BackendStatus'
-import MicTest from './components/MicTest'
 import PronunciationPractice from './components/PronunciationPractice'
 import Settings from './pages/Settings'
 import Home from './pages/Home'
@@ -34,7 +33,6 @@ function App() {
           <Settings onBack={() => setShowSettings(false)} />
         ) : (
           <>
-            <MicTest />
             <PronunciationPractice />
             <Home />
           </>

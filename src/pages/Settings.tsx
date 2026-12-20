@@ -1,4 +1,5 @@
 import MicSelect from '../components/MicSelect'
+import MicTest from '../components/MicTest'
 import ModelPicker from '../components/ModelPicker'
 import SettingsPanel from '../components/SettingsPanel'
 
@@ -21,6 +22,8 @@ export default function Settings({ onBack }: { onBack: () => void }) {
         <h3 id="audio-titulo">Audio</h3>
         <p className="hint">Con qué micrófono practicar. El audio sigue siendo solo de esta computadora.</p>
         <MicSelect />
+        {/* La prueba vive junto al selector: elegir y comprobar en el mismo lugar */}
+        <MicTest />
       </section>
 
       <SettingsPanel />
