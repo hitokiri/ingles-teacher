@@ -245,3 +245,115 @@ body {
   border-color: var(--warn);
   color: var(--warn);
 }
+
+/* --- Practicar pronunciación (Fase 1) --- */
+
+.pronunciation {
+  margin-bottom: 2rem;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.pronunciation h2 {
+  margin: 0 0 0.25rem;
+  font-size: 1.125rem;
+}
+
+.pronunciation button {
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: var(--accent);
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.pronunciation button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.pron-controls {
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.pron-controls label {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.pron-controls input {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  min-width: 10rem;
+}
+
+.pron-controls input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.pron-score {
+  margin: 0.75rem 0 0;
+  font-size: 2.5rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.pron-score-max {
+  font-size: 1rem;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.pron-score[data-verdict='correct'] {
+  color: var(--ok);
+}
+
+.pron-score[data-verdict='close'] {
+  color: var(--warn);
+}
+
+.pron-score[data-verdict='review'],
+.pron-score[data-verdict='wrong'] {
+  color: var(--bad);
+}
+
+.pron-words,
+.pron-issues {
+  margin: 0.5rem 0 0;
+  padding-left: 1.25rem;
+  font-size: 0.9375rem;
+}
+
+.pron-issues li {
+  margin-bottom: 0.5rem;
+}
+
+.pron-words li {
+  margin-bottom: 0.25rem;
+  color: var(--muted);
+}
+
+.ipa {
+  font-family: 'Charis SIL', 'Doulos SIL', system-ui, sans-serif;
+}
+
+.pron-typical {
+  margin-left: 0.5rem;
+  border-color: var(--warn);
+  color: var(--warn);
+}
+
+.pron-tip {
+  display: block;
+  margin: 0.15rem 0 0;
+}

@@ -1,6 +1,7 @@
 import BackendStatus from './components/BackendStatus'
 import MicTest from './components/MicTest'
 import ModelPicker from './components/ModelPicker'
+import PronunciationPractice from './components/PronunciationPractice'
 import Home from './pages/Home'
 
 function App() {
@@ -14,6 +15,7 @@ function App() {
       <main>
         <ModelPicker />
         <MicTest />
+        <PronunciationPractice />
         <Home />
       </main>
     </div>

@@ -22,6 +22,15 @@ const downloadFails = () => {
   }
 }
 
+/** Poner localStorage['__e2e_heard__'] = 'sink' para cambiar lo que "se escucha". */
+const heardText = () => {
+  try {
+    return localStorage.getItem('__e2e_heard__') || 'Hola, mundo.'
+  } catch (_) {
+    return 'Hola, mundo.'
+  }
+}
+
 // Como el plugin real: cada suscripcion tiene su propio id y el unlisten
 // solo elimina ESA suscripcion (con React.StrictMode hay dos montajes y
 // las cancelaciones llegan fuera de orden).
@@ -170,7 +179,47 @@ const mockInvoke = (cmd, args) => {
       if (state.downloaded.length === 0) {
         return Promise.reject(new Error('Descarga y escoge un modelo de reconocimiento de voz primero'))
       }
-      return Promise.resolve({ text: 'Hola, mundo.', segments: [] })
+      return Promise.resolve({ text: heardText(), segments: [] })
+
+    case 'score_pronunciation': {
+      // Espejo del contrato Rust (pronounce/score.rs), determinista para
+      // el ejemplo del plan: think -> sink sale 62 'review' con confusion Tipica
+      const target = (args.target || '').trim()
+      const heard = (args.heard || '').trim()
+      if (!target) {
+        return Promise.reject(new Error('Escribe la palabra o frase que quieres practicar'))
+      }
+      if (!heard) {
+        return Promise.reject(new Error('No oí tu voz; graba de nuevo y pronuncia la palabra completa'))
+      }
+      return Promise.resolve({
+        target: args.target,
+        heard: args.heard,
+        score: 62,
+        verdict: 'review',
+        words: [
+          {
+            expected: target.toLowerCase(),
+            heard: heard.toLowerCase(),
+            score: 62,
+            expected_ipa: 'ˈθɪŋk',
+            heard_ipa: 'ˈsɪŋk',
+            heard_in_dict: true,
+          },
+        ],
+        issues: [
+          {
+            expected: 'TH',
+            expected_display: 'θ',
+            heard: 'S',
+            heard_display: 's',
+            kind: 'substituted',
+            tip: 'Pon la punta de la lengua entre los dientes y sopla sin voz',
+            typical: true,
+          },
+        ],
+      })
+    }
 
     // La API JS de eventos usa estos comandos internos
     case 'plugin:event|listen':

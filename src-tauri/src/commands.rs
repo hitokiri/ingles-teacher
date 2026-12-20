@@ -9,6 +9,7 @@ use crate::audio::{
     status as audio_status, SAMPLE_RATE,
 };
 use crate::models::{ModelInfo, ModelManager};
+use crate::pronounce::{self, PronunciationScore};
 use crate::stt::{Transcription, WhisperEngine};
 use crate::types::Health;
 
@@ -156,4 +157,11 @@ pub async fn transcribe_last(
     tauri::async_runtime::spawn_blocking(move || engine.transcribe(&path, &samples, &language))
         .await
         .map_err(|e| format!("La transcripción falló: {e}"))?
+}
+
+/// Puntúa la pronunciación comparando la palabra/frase objetivo con lo que
+/// se reconoció en el audio (fonemas CMU + confusiones típicas es->en).
+#[tauri::command]
+pub fn score_pronunciation(target: String, heard: String) -> Result<PronunciationScore, String> {
+    pronounce::score(&target, &heard)
 }

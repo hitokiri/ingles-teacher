@@ -92,6 +92,53 @@ export interface ModelDownloadResult {
   error?: string
 }
 
+/** Cuantificación del score de pronunciación (umbrales de PLAN §5.4). */
+export type Verdict = 'correct' | 'close' | 'review' | 'wrong'
+
+/** Tipo de problema al comparar fonemas. */
+export type IssueKind = 'substituted' | 'missing' | 'extra' | 'not_recognized'
+
+/** Un problema concreto entre lo esperado y lo oído. */
+export interface PhonemeIssue {
+  /** Fonema esperado en ARPAbet (o la palabra entera si not_recognized) */
+  expected: string
+  /** Fonema esperado en IPA, para mostrar */
+  expected_display: string
+  /** Fonema oído, si lo hubo */
+  heard: string | null
+  /** Fonema oído en IPA */
+  heard_display: string | null
+  kind: IssueKind
+  /** Consejo articular en español */
+  tip: string | null
+  /** ¿Confusión típica de hispanohablantes? */
+  typical: boolean
+}
+
+/** Cómo salió una palabra del ejercicio. */
+export interface WordScore {
+  expected: string
+  heard: string
+  /** 0..100 */
+  score: number
+  expected_ipa: string
+  heard_ipa: string
+  /** ¿Lo oído estaba en el diccionario fonético? */
+  heard_in_dict: boolean
+}
+
+/** Resultado de puntuar la pronunciación de una palabra o frase. */
+export interface PronunciationScore {
+  target: string
+  heard: string
+  /** 0..100 */
+  score: number
+  verdict: Verdict
+  words: WordScore[]
+  /** Como máximo 2 correcciones */
+  issues: PhonemeIssue[]
+}
+
 /** Nombres de los eventos que emite el backend. */
 export const EVENTS = {
   audioLevel: 'audio-level',
@@ -154,6 +201,11 @@ export async function deleteModel(id: string): Promise<void> {
 /** Transcribe lo último grabado con el modelo activo. */
 export async function transcribeLast(language?: string): Promise<Transcription> {
   return invoke<Transcription>('transcribe_last', { language: language ?? null })
+}
+
+/** Puntúa la pronunciación comparando el objetivo con lo reconocido. */
+export async function scorePronunciation(target: string, heard: string): Promise<PronunciationScore> {
+  return invoke<PronunciationScore>('score_pronunciation', { target, heard })
 }
 
 /** Suscripcion a un evento del backend; devuelve la funcion para cancelarla. */

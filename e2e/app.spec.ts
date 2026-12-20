@@ -22,7 +22,8 @@ test('muestra los modulos del plan', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByTestId('module-stt')).toBeVisible()
   await expect(page.getByTestId('module-conversation')).toBeVisible()
-  await expect(page.getByTestId('module-pronunciation')).toContainText('Pendiente')
+  // La pronunciación ya está en progreso (Fase 1: score fonético)
+  await expect(page.getByTestId('module-pronunciation')).toContainText('En progreso')
 })
 
 test('la prueba de micrófono empieza y detiene la escucha', async ({ page }) => {
@@ -137,4 +138,40 @@ test('transcribir sin modelo avisa del error', async ({ page }) => {
   await page.getByTestId('mic-transcribe').click()
 
   await expect(page.getByTestId('mic-error')).toContainText('modelo', { timeout: 5000 })
+})
+
+test('la práctica de pronunciación puntúa lo grabado', async ({ page }) => {
+  // El mock "escucha" sink (lo configurable con __e2e_heard__)
+  await page.addInitScript(() => localStorage.setItem('__e2e_heard__', 'sink'))
+  await page.goto('/')
+
+  // La transcripcion necesita un modelo descargado
+  await page.getByTestId('model-tiny').getByRole('button', { name: 'Descargar' }).click()
+  await expect(page.getByTestId('models-note')).toContainText('descargado', { timeout: 5000 })
+
+  await page.getByTestId('pron-target').fill('think')
+  await page.getByTestId('pron-record').click()
+  await expect(page.getByTestId('pron-record')).toHaveText('Detener')
+  await page.getByTestId('pron-record').click()
+  await expect(page.getByTestId('pron-record')).toHaveText('Grabar')
+
+  await page.getByTestId('pron-practice').click()
+
+  await expect(page.getByTestId('pron-score')).toContainText('62')
+  await expect(page.getByTestId('pron-verdict')).toContainText('Repásala')
+  await expect(page.getByTestId('pron-heard')).toContainText('sink')
+  // El problema típico es->en con su consejo, en IPA
+  await expect(page.getByTestId('pron-issues')).toContainText('θ')
+  await expect(page.getByTestId('pron-issues')).toContainText('típico en hispanohablantes')
+})
+
+test('la práctica de pronunciación no puntúa sin palabra ni audio', async ({ page }) => {
+  await page.goto('/')
+
+  const practice = page.getByTestId('pron-practice')
+  await expect(practice).toBeDisabled()
+
+  await page.getByTestId('pron-target').fill('think')
+  // Con palabra pero sin grabación todavía, sigue deshabilitado
+  await expect(practice).toBeDisabled()
 })
