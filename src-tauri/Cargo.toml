@@ -19,7 +19,9 @@ env_logger = "0.11"
 # Captura de microfono (Fase 0 del plan): PCM desde el dispositivo de entrada
 cpal = "0.15"
 # Reconocimiento de voz local (whisper.cpp). En macOS se compila con Metal.
-whisper-rs = { version = "0.16", features = ["metal"] }
+# log_backend enruta los logs internos de whisper.cpp/ggml por el crate `log`
+# (sin esto irian a stderr sin filtro y taparian los nuestros).
+whisper-rs = { version = "0.16", features = ["metal", "log_backend"] }
 # Descarga de modelos con progreso y verificacion SHA-256
 reqwest = { version = "0.12", default-features = false, features = ["stream", "gzip", "rustls-tls"] }
 futures-util = "0.3"

@@ -67,3 +67,74 @@ test('el fin de turno del VAD detiene la escucha solo', async ({ page }) => {
   await expect(page.getByTestId('turn-note')).toContainText('Hiciste una pausa')
   await expect(page.getByTestId('mic-info')).toContainText('Grabado: 3.2 s')
 })
+
+test('la descarga de un modelo muestra progreso, termina y se puede activar', async ({ page }) => {
+  await page.goto('/')
+  const tiny = page.getByTestId('model-tiny')
+  await expect(tiny).toBeVisible()
+
+  await tiny.getByRole('button', { name: 'Descargar' }).click()
+
+  // Mientras descarga: boton de cancelar y barra de progreso
+  await expect(tiny.getByRole('button', { name: /Cancelar/ })).toBeVisible()
+  await expect(page.getByTestId('download-progress-tiny')).toBeVisible()
+
+  // El mock termina en ~0.5 s: modelo descargado, aviso y acciones
+  await expect(page.getByTestId('models-note')).toContainText('descargado y verificado', { timeout: 5000 })
+  await expect(tiny.getByRole('button', { name: 'Borrar' })).toBeVisible()
+
+  await tiny.getByRole('button', { name: 'Usar' }).click()
+  await expect(tiny).toContainText('En uso')
+})
+
+test('un fallo de descarga se le muestra al usuario y permite reintentar', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('__e2e_download_fail__', '1'))
+  await page.goto('/')
+  const tiny = page.getByTestId('model-tiny')
+
+  await tiny.getByRole('button', { name: 'Descargar' }).click()
+
+  await expect(page.getByTestId('models-error')).toContainText('cayo la red', { timeout: 5000 })
+  await expect(page.getByRole('alert')).toBeVisible()
+  // El modelo vuelve al estado de reposo: se puede volver a intentar
+  await expect(tiny.getByRole('button', { name: 'Descargar' })).toBeVisible()
+})
+
+test('cancelar una descarga la detiene y avisa', async ({ page }) => {
+  await page.goto('/')
+  const tiny = page.getByTestId('model-tiny')
+
+  await tiny.getByRole('button', { name: 'Descargar' }).click()
+  await expect(tiny.getByRole('button', { name: /Cancelar/ })).toBeVisible()
+
+  await tiny.getByRole('button', { name: /Cancelar/ }).click()
+
+  await expect(page.getByTestId('models-error')).toContainText('cancelada')
+  await expect(tiny.getByRole('button', { name: 'Descargar' })).toBeVisible()
+})
+
+test('grabar, parar y transcribir muestra el texto reconocido', async ({ page }) => {
+  await page.goto('/')
+
+  // La transcripcion necesita un modelo descargado
+  await page.getByTestId('model-tiny').getByRole('button', { name: 'Descargar' }).click()
+  await expect(page.getByTestId('models-note')).toContainText('descargado', { timeout: 5000 })
+
+  await page.getByTestId('mic-toggle').click()
+  await expect(page.getByTestId('mic-toggle')).toHaveText('Detener')
+  await page.getByTestId('mic-toggle').click()
+  await expect(page.getByTestId('mic-toggle')).toHaveText('Empezar a escuchar')
+
+  await page.getByTestId('mic-transcribe').click()
+  await expect(page.getByTestId('transcription-text')).toContainText('Hola, mundo.')
+})
+
+test('transcribir sin modelo avisa del error', async ({ page }) => {
+  await page.goto('/')
+
+  await page.getByTestId('mic-toggle').click()
+  await page.getByTestId('mic-toggle').click()
+  await page.getByTestId('mic-transcribe').click()
+
+  await expect(page.getByTestId('mic-error')).toContainText('modelo', { timeout: 5000 })
+})

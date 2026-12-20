@@ -11,7 +11,15 @@ use std::sync::Arc;
 use tauri::Manager;
 
 fn main() {
-    env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).init();
+    // Los logs de whisper.cpp/ggml se enrutan por el log crate; se les baja la
+    // voz a `warn` para que no tapen los nuestros (RUST_LOG=debug los devuelve)
+    env_logger::Builder::from_env(
+        env_logger::Env::default().default_filter_or(
+            "info,whisper_rs::ggml_logging_hook=warn,whisper_rs::whisper_logging_hook=warn",
+        ),
+    )
+    .init();
+    whisper_rs::install_logging_hooks();
 
     tauri::Builder::default()
         .plugin(tauri_plugin_store::Builder::new().build())

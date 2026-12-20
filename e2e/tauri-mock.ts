@@ -13,6 +13,15 @@ const backendMode = () => {
   }
 }
 
+/** Poner localStorage['__e2e_download_fail__'] = '1' para simular una descarga rota. */
+const downloadFails = () => {
+  try {
+    return localStorage.getItem('__e2e_download_fail__') === '1'
+  } catch (_) {
+    return false
+  }
+}
+
 // Como el plugin real: cada suscripcion tiene su propio id y el unlisten
 // solo elimina ESA suscripcion (con React.StrictMode hay dos montajes y
 // las cancelaciones llegan fuera de orden).
@@ -31,7 +40,63 @@ const unsubscribe = (event, id) => {
   listeners.get(event)?.delete(id)
 }
 
-const state = { recording: false }
+/** Entrega un evento a todas las suscripciones vivas, como haria el backend. */
+const dispatch = (event, payload) => {
+  const handlers = listeners.get(event)
+  if (!handlers) return
+  for (const handler of handlers.values()) {
+    handler({ id: 0, event, payload })
+  }
+}
+
+// Catalogo espejo del catalogo Rust (models/mod.rs)
+const catalog = [
+  { id: 'tiny', name: 'Tiny', description: 'El mas rapido.', filename: 'ggml-tiny.en.bin', size_mb: 77.7, is_recommended: false },
+  { id: 'small', name: 'Small', description: 'Buen equilibrio.', filename: 'ggml-small.en.bin', size_mb: 487.6, is_recommended: true },
+]
+
+const state = {
+  recording: false,
+  downloaded: [],
+  active: null,
+}
+
+/** Descargas simuladas: id -> { timer, progress } */
+const downloads = new Map()
+
+const startDownload = (id) => {
+  if (state.downloaded.includes(id)) return Promise.reject(new Error('El modelo ya esta descargado'))
+  if (downloads.has(id)) return Promise.reject(new Error('El modelo ya se esta descargando'))
+
+  let progress = 0
+  const timer = setInterval(() => {
+    progress += 25
+    const handle = downloads.get(id)
+    if (handle) handle.progress = progress
+    const fails = downloadFails()
+
+    if (fails && progress >= 50) {
+      clearInterval(timer)
+      downloads.delete(id)
+      dispatch('model-download-complete', { id, ok: false, error: 'simulada: cayo la red' })
+      dispatch('models-updated')
+      return
+    }
+    if (progress >= 100) {
+      clearInterval(timer)
+      downloads.delete(id)
+      state.downloaded.push(id)
+      dispatch('model-download-progress', { id, downloaded: 100, total: 100, percentage: 100 })
+      dispatch('model-download-complete', { id, ok: true })
+      dispatch('models-updated')
+      return
+    }
+    dispatch('model-download-progress', { id, downloaded: progress, total: 100, percentage: progress })
+  }, 120)
+
+  downloads.set(id, { timer, progress: 0 })
+  return Promise.resolve(undefined)
+}
 
 const mockInvoke = (cmd, args) => {
   console.log('[Tauri Mock] invoke:', cmd, args)
@@ -65,22 +130,46 @@ const mockInvoke = (cmd, args) => {
     case 'recorded_seconds':
       return Promise.resolve(3.2)
 
-    // Modelos de reconocimiento de voz (el picker los lista al montar)
     case 'list_models':
-      return Promise.resolve([
-        {
-          id: 'tiny', name: 'Tiny', description: 'El mas rapido.', filename: 'ggml-tiny.en.bin',
-          size_mb: 77.7, is_downloaded: false, is_downloading: false,
-          download_progress: 0, is_active: false, is_recommended: false,
-        },
-        {
-          id: 'small', name: 'Small', description: 'Buen equilibrio.', filename: 'ggml-small.en.bin',
-          size_mb: 487.6, is_downloaded: true, is_downloading: false,
-          download_progress: 0, is_active: true, is_recommended: true,
-        },
-      ])
+      return Promise.resolve(
+        catalog.map((model) => ({
+          ...model,
+          is_downloaded: state.downloaded.includes(model.id),
+          is_downloading: downloads.has(model.id),
+          download_progress: downloads.get(model.id)?.progress ?? 0,
+          is_active: state.active === model.id,
+        })),
+      )
+
+    case 'download_model':
+      return startDownload(args.id)
+
+    case 'cancel_download': {
+      const handle = downloads.get(args.id)
+      if (!handle) return Promise.reject(new Error('No hay ninguna descarga en curso'))
+      clearInterval(handle.timer)
+      downloads.delete(args.id)
+      dispatch('model-download-complete', { id: args.id, ok: false, error: 'Descarga cancelada' })
+      dispatch('models-updated')
+      return Promise.resolve(undefined)
+    }
+
+    case 'select_model':
+      if (!state.downloaded.includes(args.id)) {
+        return Promise.reject(new Error('El modelo no esta descargado'))
+      }
+      state.active = args.id
+      return Promise.resolve(undefined)
+
+    case 'delete_model':
+      state.downloaded = state.downloaded.filter((m) => m !== args.id)
+      if (state.active === args.id) state.active = null
+      return Promise.resolve(undefined)
 
     case 'transcribe_last':
+      if (state.downloaded.length === 0) {
+        return Promise.reject(new Error('Descarga y escoge un modelo de reconocimiento de voz primero'))
+      }
       return Promise.resolve({ text: 'Hola, mundo.', segments: [] })
 
     // La API JS de eventos usa estos comandos internos
@@ -122,11 +211,4 @@ window.__TAURI__ = {
 }
 
 /** Dispara un evento como si lo emitiera el backend: window.__e2e_emit('audio-level', {...}) */
-window.__e2e_emit = (event, payload) => {
-  const handlers = listeners.get(event)
-  if (!handlers) return
-  // El plugin real entrega el evento a todas las suscripciones vivas
-  for (const handler of handlers.values()) {
-    handler({ id: 0, event, payload })
-  }
-}
+window.__e2e_emit = (event, payload) => dispatch(event, payload)

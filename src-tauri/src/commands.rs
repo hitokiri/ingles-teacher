@@ -151,8 +151,9 @@ pub async fn transcribe_last(
     // El motor se comparte con clones del Arc; la inferencia es bloqueante
     let engine = Arc::clone(&engine);
 
-    // Se saca la inferencia del hilo principal
-    tokio::task::spawn_blocking(move || engine.transcribe(&path, &samples, &language))
+    // Se saca la inferencia del hilo principal con el runtime de Tauri
+    // (tokio::task::spawn_blocking exigiria contexto de runtime ambiental)
+    tauri::async_runtime::spawn_blocking(move || engine.transcribe(&path, &samples, &language))
         .await
         .map_err(|e| format!("La transcripción falló: {e}"))?
 }

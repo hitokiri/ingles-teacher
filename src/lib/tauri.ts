@@ -84,6 +84,14 @@ export interface TurnComplete {
   total_ms: number
 }
 
+/** Resultado de una descarga de modelo terminada (éxito o fracaso). */
+export interface ModelDownloadResult {
+  id: string
+  ok: boolean
+  /** Mensaje de error cuando ok es false */
+  error?: string
+}
+
 /** Nombres de los eventos que emite el backend. */
 export const EVENTS = {
   audioLevel: 'audio-level',

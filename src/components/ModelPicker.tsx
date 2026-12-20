@@ -7,6 +7,7 @@ import {
   listModels,
   onEvent,
   selectModel,
+  type ModelDownloadResult,
   type ModelInfo,
   type ModelProgress,
 } from '../lib/tauri'
@@ -18,6 +19,7 @@ import {
 export default function ModelPicker() {
   const [models, setModels] = useState<ModelInfo[]>([])
   const [error, setError] = useState<string | null>(null)
+  const [note, setNote] = useState<string | null>(null)
 
   const refresh = useCallback(() => {
     listModels()
@@ -42,6 +44,20 @@ export default function ModelPicker() {
           model.id === progress.id ? { ...model, download_progress: progress.percentage } : model,
         ),
       )
+    }).then((cancel) => (active ? cancels.push(cancel) : cancel()))
+
+    // Resultado final de la descarga: sin esto, un fallo de red o de SHA
+    // nunca se le mostraría al usuario
+    onEvent<ModelDownloadResult>(EVENTS.modelDownloadComplete, (result) => {
+      if (!active) return
+      if (result.ok) {
+        setNote(`Modelo ${result.id} descargado y verificado.`)
+        setError(null)
+      } else {
+        setNote(null)
+        setError(`No se pudo descargar el modelo ${result.id}: ${result.error ?? 'error desconocido'}`)
+      }
+      refresh()
     }).then((cancel) => (active ? cancels.push(cancel) : cancel()))
 
     return () => {
@@ -79,7 +95,7 @@ export default function ModelPicker() {
             <p className="hint">{model.description}</p>
 
             {model.is_downloading && (
-              <div className="progress" aria-hidden="true">
+              <div className="progress" aria-hidden="true" data-testid={`download-progress-${model.id}`}>
                 <div className="progress-fill" style={{ width: `${model.download_progress}%` }} />
               </div>
             )}
@@ -109,6 +125,12 @@ export default function ModelPicker() {
           </li>
         ))}
       </ul>
+
+      {note && (
+        <p role="status" className="hint" data-testid="models-note">
+          {note}
+        </p>
+      )}
 
       {error && (
         <p role="alert" className="error" data-testid="models-error">
