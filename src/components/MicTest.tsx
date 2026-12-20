@@ -120,6 +120,7 @@ export default function MicTest() {
         </button>
         <button
           type="button"
+          className="btn-secondary"
           onClick={transcribe}
           disabled={busy || recording}
           data-testid="mic-transcribe"

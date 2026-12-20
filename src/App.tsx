@@ -8,7 +8,9 @@ function App() {
   return (
     <div className="app">
       <header className="app-header">
-        <h1>Inglés Teacher</h1>
+        <h1>
+          Inglés Teacher<span aria-hidden="true" className="wordmark-dot">.</span>
+        </h1>
         <p className="tagline">Tu companero para practicar ingles</p>
         <BackendStatus />
       </header>

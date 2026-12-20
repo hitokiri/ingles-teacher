@@ -152,6 +152,7 @@ export default function PronunciationPractice() {
         </button>
         <button
           type="button"
+          className="btn-secondary"
           onClick={practice}
           disabled={!canPractice}
           data-testid="pron-practice"
@@ -190,7 +191,7 @@ function PronunciationResult({ result }: { result: PronunciationScore }) {
         {result.score}
         <span className="pron-score-max">/100</span>
       </p>
-      <p data-testid="pron-verdict">
+      <p className="pron-verdict" data-verdict={result.verdict} data-testid="pron-verdict">
         <strong>{verdict.label}</strong> {verdict.action}
       </p>
       <p className="hint" data-testid="pron-heard">

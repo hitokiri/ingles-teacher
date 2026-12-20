@@ -8,11 +8,13 @@ export default function Home() {
       <ul className="modules">
         {MODULES.map((m) => (
           <li key={m.id} className="module" data-testid={`module-${m.id}`}>
-            <h3>{m.name}</h3>
+            <div className="module-head">
+              <h3>{m.name}</h3>
+              <span className="chip" data-state={m.state}>
+                {STATE_LABEL[m.state]}
+              </span>
+            </div>
             <p>{m.description}</p>
-            <span className="chip" data-state={m.state}>
-              {STATE_LABEL[m.state]}
-            </span>
           </li>
         ))}
       </ul>

@@ -108,12 +108,12 @@ export default function ModelPicker() {
                       Usar
                     </button>
                   )}
-                  <button type="button" onClick={() => run(() => deleteModel(model.id))}>
+                  <button type="button" className="btn-secondary" onClick={() => run(() => deleteModel(model.id))}>
                     Borrar
                   </button>
                 </>
               ) : model.is_downloading ? (
-                <button type="button" onClick={() => run(() => cancelDownload(model.id))}>
+                <button type="button" className="btn-secondary" onClick={() => run(() => cancelDownload(model.id))}>
                   Cancelar ({model.download_progress.toFixed(0)}%)
                 </button>
               ) : (
