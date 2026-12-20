@@ -29,14 +29,13 @@ function App() {
         <BackendStatus />
       </header>
       <main>
-        {showSettings ? (
-          <Settings onBack={() => setShowSettings(false)} />
-        ) : (
-          <>
-            <PronunciationPractice />
-            <Home />
-          </>
-        )}
+        {/* La práctica se OCULTA, no se desmonta: abrir Configuración no
+            debe borrar la palabra escrita, la toma grabada ni los resultados */}
+        <div hidden={showSettings}>
+          <PronunciationPractice />
+          <Home />
+        </div>
+        {showSettings && <Settings onBack={() => setShowSettings(false)} />}
       </main>
     </div>
   )

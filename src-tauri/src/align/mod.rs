@@ -68,12 +68,12 @@ fn segment_with(
     }
     let frames = emissions.len();
 
-    // Expansión: [t1, φ, t2, φ, …, tn], con las posiciones pares = fonema.
-    let expanded: Vec<usize> = target
-        .iter()
-        .flat_map(|t| [*t, blank])
-        .take(2 * target.len() - 1)
-        .collect();
+    // Expansión: [t1, φ, t2, φ, …, tn, φ], con las posiciones pares = fonema.
+    // El blanco final absorbe el silencio de la grabación: sin él, la ruta
+    // solo podía terminar a mitad de la secuencia y "sacrificaba" los
+    // últimos caracteres cuando la toma termina en silencio (el caso real
+    // de "three" que solo mostraba la "t").
+    let expanded: Vec<usize> = target.iter().flat_map(|t| [*t, blank]).collect();
     let states = expanded.len();
 
     const NEG_INF: f32 = f32::NEG_INFINITY;
@@ -108,12 +108,13 @@ fn segment_with(
         dp = next;
     }
 
-    // Backtrace desde el mejor estado final (debe ser un fonema, no un blanco colgante)
-    let mut best = 0;
-    for k in 0..states {
-        if dp[k] > dp[best] {
-            best = k;
-        }
+    // El backtrace arranca en el mejor de los DOS últimos estados: el
+    // último fonema o el blanco final. Terminar antes (a mitad de la
+    // secuencia) dejaría caracteres sin alinear; la alineación forzada
+    // tiene que cubrir el texto completo.
+    let mut best = states - 2;
+    if dp[states - 1] > dp[best] {
+        best = states - 1;
     }
     let mut path = vec![0usize; frames];
     let mut k = best;
@@ -328,6 +329,30 @@ mod tests {
         assert!(spans[0].end_ms <= spans[1].start_ms);
         // Cada tramo conserva su GOP propio
         assert!(spans.iter().all(|s| s.gop.is_finite()));
+    }
+
+    /// Regresión con la voz real del usuario: "three" puntuaba 100 pero la
+    /// alineación solo mostraba la «t» y avisaba que faltaba el resto. Con
+    /// silencio al final, la ruta del Viterbi podía terminar a mitad de la
+    /// secuencia; ahora la alineación forzada cubre todo el texto.
+    #[test]
+    fn el_silencio_final_no_sacrifica_los_ultimos_caracteres() {
+        let mut frames = Vec::new();
+        for _ in 0..3 {
+            frames.push((0, 1)); // la «t» dicha
+        }
+        for _ in 0..6 {
+            frames.push((0, 0)); // silencio de cola
+        }
+        let emissions = synthetic(&frames);
+
+        let spans = segment_chars(&emissions, &[1, 2], 0, 20.0);
+        assert_eq!(spans.len(), 2, "ambos caracteres deben quedar alineados: {spans:?}");
+        assert_eq!(spans.iter().map(|s| s.label).collect::<Vec<_>>(), vec![1, 2]);
+        // Ningún tramo vacío y en orden; el blanco final absorbe el
+        // silencio de cola en vez de sacrificar el último carácter
+        assert!(spans.iter().all(|s| s.end_ms > s.start_ms));
+        assert!(spans[0].end_ms <= spans[1].start_ms);
     }
 
     #[test]

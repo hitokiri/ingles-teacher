@@ -565,7 +565,8 @@ const WEAK_GOP = -4
 /**
  * Alineación forzada carácter a carácter (Fase 2, MMS-FA local): cada
  * letra con su intervalo y una marca cuando el modelo apenas la sostiene.
- * Los tramos son un prefijo de `chars`; la cola que falta se explica.
+ * La alineación cubre todo el texto; el aviso de cola que falta es red de
+ * seguridad por si el backend cambiara de contrato.
  */
 function AlignmentPanel({ alignment }: { alignment: Alignment }) {
   const missing = alignment.chars.slice(alignment.spans.length)

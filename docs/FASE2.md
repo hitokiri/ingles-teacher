@@ -155,15 +155,29 @@ el **inventario fonético CMU**. Al exportar, el inventario real resultó ser
   `scripts/export_align_onnx.py` / este documento).
 - Pruebas: unitarias del cálculo puro y del mapeo/recorte; una `#[ignore]`
   que con voz real (`say` de macOS) verifica que el grafo carga y alinea
-  «hello world» — su contrato honesto: los tramos son un **prefijo** de las
-  letras, porque en clips cortos el modelo puede no sostener la última letra
-  (su posterior colapsa en el silencio de cola); la UI comunica esa cola.
+  «hello world» **completo** (10/10 letras — el Viterbi debe cubrir todo el
+  texto, ver la corrección de terminación más abajo).
 
 ### Límites honestos
 
 - GOP por carácter, no por fonema: «th» en "think" se ve como dos letras,
   no como el fonema /θ/ que cuesta a los hispanohablantes.
-- En palabras muy cortas o con cola de silencio, las últimas letras pueden
-  quedar fuera de los tramos (la UI lo dice).
 - El paso 4 del plan (llevar la alineación a `score_pronunciation` y
   calibrar con el golden set) queda como siguiente incremento.
+
+### Corrección: el Viterbi ya no sacrifica las últimas letras
+
+Con las primeras tomas reales apareció el bug: «three» puntuaba 100/100
+pero la alineación solo mostraba la «t» y avisaba que «faltaba» el resto.
+La expansión CTC no traía blanco final y el backtrace arrancaba en el
+argmax de **cualquier** estado final, así que la ruta podía terminar a
+mitad de la secuencia cuando la toma cerraba en silencio.
+
+Arreglo (el estándar de la alineación forzada): expansión
+`t1 φ t2 φ … tn φ` con blanco final que absorbe el silencio, y backtrace
+restringido al mejor de los **dos últimos** estados. Consecuencia
+estructural: cada carácter queda alineado siempre (un tramo por letra);
+lo que cambia es la *calidad* (GOP) de las letras estiradas sobre
+silencio, que la UI marca como flacas. Prueba de regresión con el patrón
+exacto del bug (voz + silencio de cola) y la prueba de voz real endurecida
+a cobertura completa.

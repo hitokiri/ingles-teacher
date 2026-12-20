@@ -59,4 +59,28 @@ describe('App', () => {
     expect(screen.queryByTestId('mic-toggle')).not.toBeInTheDocument()
     expect(screen.getByTestId('pron-target')).toBeInTheDocument()
   })
+
+  it('abrir y cerrar configuración no reinicia lo que se llevaba escrito', async () => {
+    vi.mocked(invoke).mockImplementation(async (cmd: string) => {
+      if (cmd === 'health') {
+        return { ok: true, version: '0.1.0', os: 'macos', arch: 'aarch64', audio: { stt: false, tts: false } }
+      }
+      if (cmd === 'list_models') return []
+      if (cmd === 'list_tts_voices') return []
+      if (cmd === 'list_input_devices') return []
+      if (cmd === 'audio_state') return { recording: false, level: 0 }
+      return undefined
+    })
+
+    render(<App />)
+    await userEvent.type(screen.getByTestId('pron-target'), 'three')
+
+    await userEvent.click(screen.getByTestId('open-settings'))
+    expect(screen.getByTestId('settings-page')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByTestId('settings-back'))
+    // La práctica se oculta, no se desmonta: la palabra sobrevive
+    expect(screen.getByTestId('pron-target')).toHaveValue('three')
+    expect(screen.getByTestId('pron-target')).toBeVisible()
+  })
 })

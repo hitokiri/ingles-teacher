@@ -318,6 +318,9 @@ test('la configuración de voz y ritmo se ve, cambia y persiste', async ({ page 
 test('la configuración se abre desde el encabezado, es una vista aparte y vuelve', async ({ page }) => {
   await page.goto('/')
 
+  // Lo que se lleva escrito no se reinicia al ir a configuración
+  await page.getByTestId('pron-target').fill('three')
+
   // En la página principal no viven las tarjetas de configuración
   await expect(page.getByTestId('settings-page')).toHaveCount(0)
   await expect(page.getByTestId('model-tiny')).toHaveCount(0)
@@ -327,11 +330,14 @@ test('la configuración se abre desde el encabezado, es una vista aparte y vuelv
   await expect(page.getByTestId('settings-mic')).toBeVisible()
   await expect(page.getByTestId('settings-voice')).toBeVisible()
   await expect(page.getByTestId('model-tiny')).toBeVisible()
+  // La práctica queda oculta mientras configuración está abierta
+  await expect(page.getByTestId('pron-target')).toBeHidden()
 
   await page.getByTestId('settings-back').click()
   await expect(page.getByTestId('settings-page')).toHaveCount(0)
   // La página principal queda con la práctica y el mapa de módulos
   await expect(page.getByTestId('pron-target')).toBeVisible()
+  await expect(page.getByTestId('pron-target')).toHaveValue('three')
   await expect(page.getByTestId('mic-toggle')).toHaveCount(0)
 })
 

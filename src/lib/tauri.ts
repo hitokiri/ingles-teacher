@@ -264,10 +264,10 @@ export interface AlignedChar {
 
 /** Resultado de la alineación forzada carácter a carácter. */
 export interface Alignment {
-  /** Letras que se intentaron alinear, en orden */
+  /** Letras del texto que se alinearon, en orden */
   chars: string[]
-  /** Tramos alineados: un PREFIJO de `chars` (el modelo puede perder
-   *  letras finales en clips cortos) */
+  /** Un tramo por carácter, en el mismo orden (la alineación forzada
+   *  cubre todo el texto; el blanco final absorbe el silencio) */
   spans: AlignedChar[]
 }
 

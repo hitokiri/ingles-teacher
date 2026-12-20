@@ -32,9 +32,8 @@ const MS_PER_FRAME: f32 = 20.0;
 pub struct Alignment {
     /// Caracteres del texto que se intentaron alinear, en orden.
     pub chars: Vec<String>,
-    /// Tramos alineados, en el mismo orden: un PREFIJO de `chars`. En
-    /// clips cortos el modelo puede no sostener las últimas letras (su
-    /// posterior colapsa en el silencio de cola); la interfaz lo avisa.
+    /// Un tramo por carácter, en el mismo orden: la alineación forzada
+    /// cubre todo el texto (el blanco final absorbe el silencio de cola).
     pub spans: Vec<PhoneSpan>,
 }
 
@@ -355,21 +354,15 @@ mod tests {
         // Espacios y comas fuera: solo las 10 letras del texto
         assert_eq!(alignment.chars.join(""), "helloworld");
 
-        // Los tramos son un PREFIJO del texto: en clips cortos el modelo
-        // puede no sostener la última letra (su posterior colapsa en el
-        // silencio de cola). La interfaz avisa cuando falta cola.
+        // La alineación forzada cubre TODO el texto: un tramo por carácter
+        // y la etiqueta de cada tramo es su letra (el blanco final absorbe
+        // el silencio de cola en vez de sacrificar las últimas letras)
         let labels: Vec<String> = serde_json::from_str(
             &std::fs::read_to_string(dir.join(LABELS_FILE)).unwrap(),
         )
         .unwrap();
         let tramos: Vec<&str> = alignment.spans.iter().map(|s| labels[s.label].as_str()).collect();
-        assert!(
-            alignment.chars.len() - tramos.len() <= 2,
-            "el modelo perdió demasiadas letras: {tramos:?}"
-        );
-        assert!(tramos.len() >= 8, "debería alinear casi todo: {tramos:?}");
-        // Los tramos alineados son las primeras letras, en orden
-        assert!(alignment.chars.iter().zip(tramos.iter()).all(|(c, t)| c == t));
+        assert_eq!(tramos.concat(), "helloworld", "tramos alineados: {tramos:?}");
 
         // Cobertura temporal sensata: arranca al principio y llega casi al final
         let duracion_ms = samples.len() as f32 / 16.0;

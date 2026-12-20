@@ -291,8 +291,8 @@ const mockInvoke = (cmd, args) => {
     }
 
     case 'align_pronunciation': {
-      // Espejo del contrato Rust (align/engine.rs): los tramos son un
-      // prefijo de chars; la «k» queda fuera y la «i» suena lejos
+      // El backend real cubre todo el texto; el mock deja la última letra
+      // fuera a propósito para probar la red de seguridad de la UI
       const target: string = String(args.target ?? '')
       const chars = [...target.toLowerCase()].filter((c) => /[a-z]/.test(c))
       const spans = chars.slice(0, Math.max(chars.length - 1, 0)).map((c, i) => ({
