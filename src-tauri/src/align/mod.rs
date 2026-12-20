@@ -10,6 +10,11 @@
 //! que se prueba con señales sintéticas deterministas (mismo espíritu que
 //! `prosody/`). La integración con onnxruntime-rs llega después.
 
+// El consumidor (el comando que corre el modelo ONNX) llega con la
+// integración de F2; mientras tanto el módulo vive en sus pruebas.
+// Mismo patrón que audio/mod.rs durante el spike.
+#![allow(dead_code)]
+
 /// Un fonema alineado: intervalo en milisegundos y calidad de pronunciación.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PhoneSpan {
