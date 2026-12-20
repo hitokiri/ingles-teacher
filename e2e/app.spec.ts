@@ -197,6 +197,9 @@ test('la práctica de pronunciación puntúa lo grabado', async ({ page }) => {
   // El problema típico es->en con su consejo, en IPA
   await expect(page.getByTestId('pron-issues')).toContainText('θ')
   await expect(page.getByTestId('pron-issues')).toContainText('típico en hispanohablantes')
+  // La frase explícita para quien no lee la fonética
+  await expect(page.getByTestId('pron-issues')).toContainText('Dijiste la «s» de «sun» en vez de')
+  await expect(page.getByTestId('pron-issues')).toContainText('Cómo arreglarlo:')
 })
 
 test('la práctica de pronunciación no puntúa sin palabra ni audio', async ({ page }) => {

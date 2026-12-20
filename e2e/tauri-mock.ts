@@ -184,7 +184,9 @@ const mockInvoke = (cmd, args) => {
 
     case 'transcribe_last':
       if (state.downloaded.length === 0) {
-        return Promise.reject(new Error('Descarga y escoge un modelo de reconocimiento de voz primero'))
+        return Promise.reject(
+          new Error('Falta el modelo de reconocimiento de voz: descárgalo en Configuración → Modelos'),
+        )
       }
       return Promise.resolve({ text: heardText(), segments: [] })
 
@@ -218,8 +220,10 @@ const mockInvoke = (cmd, args) => {
           {
             expected: 'TH',
             expected_display: 'θ',
+            expected_sound: 'la «th» sorda de «think» (lengua entre los dientes)',
             heard: 'S',
             heard_display: 's',
+            heard_sound: 'la «s» de «sun»',
             kind: 'substituted',
             tip: 'Pon la punta de la lengua entre los dientes y sopla sin voz',
             typical: true,

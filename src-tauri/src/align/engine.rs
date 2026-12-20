@@ -314,6 +314,26 @@ mod tests {
         panic!("el WAV no trae chunk data");
     }
 
+    /// Pronuncia `texto` con el `say` de macOS y lo devuelve como PCM mono
+    /// 16 kHz (archivos temporales; nada se commitea).
+    fn vozar(texto: &str) -> Vec<f32> {
+        let tmp = std::env::temp_dir().join("ingles-align-calibracion");
+        std::fs::create_dir_all(&tmp).unwrap();
+        let aiff = tmp.join("voz.aiff");
+        let wav = tmp.join("voz.wav");
+        for args in [
+            vec!["-o", aiff.to_str().unwrap(), texto],
+            vec!["-f", "WAVE", "-d", "LEI16@16000", "-c", "1", aiff.to_str().unwrap(), wav.to_str().unwrap()],
+        ] {
+            let status = std::process::Command::new(if args[0] == "-f" { "afconvert" } else { "say" })
+                .args(&args)
+                .status()
+                .expect("say/afconvert del sistema");
+            assert!(status.success());
+        }
+        leer_wav16(&std::fs::read(&wav).unwrap())
+    }
+
     /// Necesita el modelo de alineación en la carpeta de la app y macOS
     /// (`say`/`afconvert`). Se corre a mano:
     ///   cargo test -- --ignored

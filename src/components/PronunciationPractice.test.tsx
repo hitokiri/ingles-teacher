@@ -28,8 +28,10 @@ const resultado: PronunciationScore = {
     {
       expected: 'TH',
       expected_display: 'θ',
+      expected_sound: 'la «th» sorda de «think» (lengua entre los dientes)',
       heard: 'S',
       heard_display: 's',
+      heard_sound: 'la «s» de «sun»',
       kind: 'substituted',
       tip: 'Pon la punta de la lengua entre los dientes',
       typical: true,
@@ -254,6 +256,9 @@ describe('PronunciationPractice', () => {
     expect(issues).toHaveTextContent('θ')
     expect(issues).toHaveTextContent('típico en hispanohablantes')
     expect(issues).toHaveTextContent('Pon la punta de la lengua entre los dientes')
+    // Y la frase explícita para quien no lee IPA: qué dijo y qué se esperaba
+    expect(issues).toHaveTextContent('Dijiste la «s» de «sun» en vez de la «th» sorda de «think»')
+    expect(issues).toHaveTextContent('Cómo arreglarlo:')
   })
 
   it('analiza la prosodia de la toma y muestra contorno, métricas y notas', async () => {

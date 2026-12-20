@@ -160,6 +160,57 @@ pub fn is_related(expected: &str, heard: &str) -> bool {
     pairs.contains(&(a, b)) || pairs.contains(&(b, a))
 }
 
+/// Nombre amigable de un fonema para quien no lee IPA: cómo suena y con
+/// qué palabra en inglés se escribe. La interfaz arma con él las frases
+/// explícitas («dijiste la «s» de «sun» en vez de…»).
+pub fn sound_name(phone: &str) -> String {
+    const NAMES: &[(&str, &str)] = &[
+        ("AA", "la «a» abierta de «father»"),
+        ("AE", "la «a» corta de «cat»"),
+        ("AH", "la «a» débil de «about»"),
+        ("AO", "la «o» de «law»"),
+        ("AW", "el «au» de «cow»"),
+        ("AY", "el «ai» de «eye»"),
+        ("EH", "la «e» de «bed»"),
+        ("ER", "la «er» de «her»"),
+        ("EY", "el «ey» de «say»"),
+        ("IH", "la «i» corta de «sit»"),
+        ("IY", "la «i» larga de «see»"),
+        ("OW", "la «o» de «go»"),
+        ("OY", "el «oy» de «boy»"),
+        ("UH", "la «u» corta de «book»"),
+        ("UW", "la «u» de «blue»"),
+        ("B", "la «b» de «boy»"),
+        ("CH", "la «ch» de «cheese»"),
+        ("D", "la «d» de «dog»"),
+        ("DH", "la «th» sonora de «this» (lengua entre los dientes)"),
+        ("F", "la «f» de «fun»"),
+        ("G", "la «g» de «go»"),
+        ("HH", "la «h» aspirada de «hat» (solo aire)"),
+        ("JH", "la «j» de «jump»"),
+        ("K", "la «c» de «key»"),
+        ("L", "la «l» de «leg»"),
+        ("M", "la «m» de «mom»"),
+        ("N", "la «n» de «no»"),
+        ("NG", "la «ng» nasal de «sing»"),
+        ("P", "la «p» de «pin»"),
+        ("R", "la «r» sin vibrar de «red»"),
+        ("S", "la «s» de «sun»"),
+        ("SH", "la «sh» de «she»"),
+        ("T", "la «t» de «ten»"),
+        ("TH", "la «th» sorda de «think» (lengua entre los dientes)"),
+        ("V", "la «v» de «van» (diente sobre labio)"),
+        ("W", "la «w» de «we» (labios redondos)"),
+        ("Y", "la «y» de «yes»"),
+        ("Z", "la «z» de «zoo» (con vibración)"),
+    ];
+    NAMES
+        .iter()
+        .find(|(p, _)| *p == base(phone))
+        .map(|(_, n)| n.to_string())
+        .unwrap_or_else(|| base(phone).to_string())
+}
+
 /// Consejo articular en español para un fonema (plantilla determinista,
 /// sin LLM: rápido y offline, como pide el plan §5.5).
 pub fn tip(phone: &str) -> Option<&'static str> {
@@ -249,9 +300,15 @@ pub fn epenthesis_tip() -> &'static str {
     "No añadas una vocal al final del grupo de consonantes: termina el sonido seco"
 }
 
-/// Consejo genérico para una sustitución fuera de la tabla.
+/// Consejo genérico para una sustitución fuera de la tabla: en palabras
+/// claras, con nombres amigables de los sonidos (quien no lee IPA debe
+/// entender qué cambiar).
 pub fn compare_tip(expected: &str, heard: &str) -> String {
-    format!("Compara los sonidos {} y {}: escucha la diferencia y prolóngala", ipa(expected), ipa(heard))
+    format!(
+        "Dijiste {} en vez de {}. Escucha la palabra modelo y repítela despacio imitando la boca",
+        sound_name(heard),
+        sound_name(expected)
+    )
 }
 
 #[cfg(test)]
@@ -313,5 +370,27 @@ mod tests {
         for phone in ["TH", "DH", "SH", "CH", "V", "B", "W", "H", "IH", "IY", "AE", "EH", "NG", "N", "R", "ER", "AH"] {
             assert!(tip(phone).is_some(), "falta consejo para {phone}");
         }
+    }
+
+    #[test]
+    fn todos_los_fonemas_tienen_nombre_amigable() {
+        // Si falta uno, el fallback devuelve el código crudo y se nota
+        for phone in ["AA", "AE", "AH", "AO", "AW", "AY", "EH", "ER", "EY", "IH", "IY", "OW", "OY", "UH", "UW",
+                      "B", "CH", "D", "DH", "F", "G", "HH", "JH", "K", "L", "M", "N", "NG", "P", "R",
+                      "S", "SH", "T", "TH", "V", "W", "Y", "Z"] {
+            assert_ne!(sound_name(phone), phone, "falta el nombre amigable de {phone}");
+        }
+        // Con estrés no cambia el nombre
+        assert_eq!(sound_name("TH0"), sound_name("TH"));
+    }
+
+    #[test]
+    fn el_consejo_generico_es_explicito_sin_simbolos() {
+        // Quien no lee IPA debe entender qué dijo y qué se esperaba
+        let tip = compare_tip("TH", "S");
+        assert!(tip.contains("think"), "{tip}");
+        assert!(tip.contains("sun"), "{tip}");
+        // Ningún símbolo IPA suelto en el consejo
+        assert!(!tip.contains('θ') && !tip.contains('ʃ') && !tip.contains('ð'), "quedó algún IPA: {tip}");
     }
 }

@@ -16,7 +16,7 @@ import {
   type AlignmentStatus,
   type AudioLevel,
   type Contour,
-  type IssueKind,
+  type PhonemeIssue,
   type ProsodyReport,
   type PronunciationScore,
   type TurnComplete,
@@ -29,15 +29,8 @@ import { LEVELS, pool, randomWord, type LevelFilter } from '../lib/wordbank'
 const VERDICT_UI: Record<Verdict, { label: string; action: string }> = {
   correct: { label: '¡Correcta!', action: 'Sigue con la siguiente palabra.' },
   close: { label: 'Casi…', action: '¿Probamos otra vez?' },
-  review: { label: 'Repásala', action: 'Repite con el consejo fonético de abajo.' },
-  wrong: { label: 'No es', action: 'Vamos a descomponerla sonido a sonido.' },
-}
-
-const ISSUE_LABEL: Record<IssueKind, string> = {
-  substituted: 'Se esperaba',
-  missing: 'Falta el sonido',
-  extra: 'Sobra el sonido',
-  not_recognized: 'No reconocí',
+  review: { label: 'Repásala', action: 'Mira abajo qué sonó distinto y cómo arreglarlo.' },
+  wrong: { label: 'Aún no', action: 'Te explico sonido por sonido qué cambió y cómo arreglarlo.' },
 }
 
 /**
@@ -62,6 +55,11 @@ export default function PronunciationPractice() {
   const [turnNote, setTurnNote] = useState<string | null>(null)
   // El callback del VAD no debe quedarse con un `recording` viejo
   const recordingRef = useRef(false)
+  // Ni con la palabra escrita: el cierre automático de toma la lee de aquí
+  const targetRef = useRef('')
+  useEffect(() => {
+    targetRef.current = target
+  }, [target])
 
   // El modelo de alineación es opcional (pesos CC-BY-NC, instalación manual):
   // se pregunta al abrir para avisar a tiempo y no fallar con un error raro
@@ -95,17 +93,13 @@ export default function PronunciationPractice() {
     // Fin de turno detectado por el backend: parar la escucha y dejar listo el audio
     onEvent<TurnComplete>(EVENTS.turnComplete, async (turn) => {
       if (!active || !recordingRef.current) return
-      recordingRef.current = false
-      setRecording(false)
-      setLevel(0)
       setTurnNote(
         turn.reason === 'max_duration'
           ? 'Se alcanzó la duración máxima.'
           : 'Hiciste una pausa: turno terminado.',
       )
       try {
-        await stopListening()
-        setSeconds(await recordedSeconds())
+        await finishTake()
       } catch (e) {
         setError(text(e))
       }
@@ -120,16 +114,25 @@ export default function PronunciationPractice() {
     }
   }, [])
 
+  /** Cierra la toma (manual o por fin de turno) y la puntúa sola. */
+  async function finishTake() {
+    await stopListening()
+    recordingRef.current = false
+    setRecording(false)
+    setLevel(0)
+    setSeconds(await recordedSeconds())
+    // Con palabra escrita, transcribir y puntuar ocurren sin esperar clic
+    if (targetRef.current.trim().length > 0) {
+      await practice()
+    }
+  }
+
   async function toggle() {
     setError(null)
     setBusy(true)
     try {
       if (recording) {
-        await stopListening()
-        recordingRef.current = false
-        setRecording(false)
-        setLevel(0)
-        setSeconds(await recordedSeconds())
+        await finishTake()
       } else {
         setResult(null)
         setProsody(null)
@@ -153,7 +156,7 @@ export default function PronunciationPractice() {
     setBusy(true)
     try {
       const transcription = await transcribeLast()
-      setResult(await scorePronunciation(target, transcription.text))
+      setResult(await scorePronunciation(targetRef.current, transcription.text))
     } catch (e) {
       setError(text(e))
     } finally {
@@ -213,8 +216,8 @@ export default function PronunciationPractice() {
     <section className="pronunciation" aria-labelledby="pron-titulo">
       <h2 id="pron-titulo">Practicar pronunciación</h2>
       <p className="hint">
-        Escribe una palabra (o pulsa 🎲 para una al azar), grábala y te digo qué tan cerca
-        estuviste. Comparación fonema a fonema con el diccionario CMU, todo local.
+        Escribe una palabra (o pulsa 🎲 para una al azar), grábala y al detener la tomo y la
+        puntuación sale sola. Comparación fonema a fonema con el diccionario CMU, todo local.
       </p>
 
       <div className="mic-actions pron-controls">
@@ -456,25 +459,35 @@ function PronunciationResult({
       )}
 
       {result.issues.length > 0 && (
-        <ul className="pron-issues" data-testid="pron-issues">
-          {result.issues.map((issue, i) => (
-            <li key={i}>
-              <strong>{ISSUE_LABEL[issue.kind]}</strong>{' '}
-              {issue.kind === 'not_recognized' ? (
-                <span>«{issue.heard}»</span>
-              ) : issue.kind === 'extra' ? (
-                <span className="ipa">{issue.heard_display}</span>
-              ) : (
-                <>
-                  {issue.expected_display && <span className="ipa">{issue.expected_display}</span>}
-                  {issue.heard_display && <span className="ipa"> → {issue.heard_display}</span>}
-                </>
-              )}
-              {issue.typical && <span className="chip pron-typical">típico en hispanohablantes</span>}
-              {issue.tip && <em className="hint pron-tip"> {issue.tip}</em>}
-            </li>
-          ))}
-        </ul>
+        <div data-testid="pron-issues-wrap">
+          <h3>Qué sonó distinto y cómo arreglarlo</h3>
+          <ul className="pron-issues" data-testid="pron-issues">
+            {result.issues.map((issue, i) => (
+              <li key={i}>
+                <p className="pron-issue-main">
+                  <IssueSentence issue={issue} />
+                  {issue.typical && (
+                    <span className="chip pron-typical">típico en hispanohablantes</span>
+                  )}
+                </p>
+                {/* El IPA queda como referencia secundaria: quien no lo
+                    lee entiende igual la frase de arriba */}
+                {(issue.expected_display || issue.heard_display) && (
+                  <p className="hint pron-issue-ipa">
+                    {issue.expected_display && <span className="ipa">{issue.expected_display}</span>}
+                    {issue.expected_display && issue.heard_display && ' → '}
+                    {issue.heard_display && <span className="ipa">{issue.heard_display}</span>}
+                  </p>
+                )}
+                {issue.tip && (
+                  <p className="pron-issue-tip">
+                    <strong>Cómo arreglarlo:</strong> {issue.tip}
+                  </p>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </div>
   )
@@ -482,6 +495,41 @@ function PronunciationResult({
 
 function text(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
+}
+
+/**
+ * Frase explícita del problema en palabras claras: con nombres amigables
+ * y palabras de ejemplo, para quien no lee IPA. Los problemas a nivel de
+ * palabra (sin sonido) caen en la rama de la palabra entera.
+ */
+function IssueSentence({ issue }: { issue: PhonemeIssue }) {
+  switch (issue.kind) {
+    case 'substituted':
+      return (
+        <>
+          Dijiste <strong>{issue.heard_sound}</strong> en vez de{' '}
+          <strong>{issue.expected_sound}</strong>.
+        </>
+      )
+    case 'missing':
+      return issue.expected_sound ? (
+        <>
+          Faltó el sonido <strong>{issue.expected_sound}</strong>.
+        </>
+      ) : (
+        <>No se escuchó la palabra «{issue.expected}».</>
+      )
+    case 'extra':
+      return issue.heard_sound ? (
+        <>
+          Sobró el sonido <strong>{issue.heard_sound}</strong>.
+        </>
+      ) : (
+        <>Sobró la palabra «{issue.heard}».</>
+      )
+    case 'not_recognized':
+      return <>No reconocí «{issue.heard}»: sonó a otra palabra.</>
+  }
 }
 
 /** Etiquetas en claro de la forma del contorno. */

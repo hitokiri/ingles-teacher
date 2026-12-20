@@ -166,7 +166,9 @@ pub async fn transcribe_last(
 ) -> Result<Transcription, String> {
     let path = models
         .active_path()
-        .ok_or_else(|| "Descarga y escoge un modelo de reconocimiento de voz primero".to_string())?;
+        .ok_or_else(|| {
+            "Falta el modelo de reconocimiento de voz: descárgalo en Configuración → Modelos".to_string()
+        })?;
 
     let samples = audio
         .buffer

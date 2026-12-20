@@ -78,10 +78,15 @@ pub struct PhonemeIssue {
     pub expected: String,
     /// Fonema esperado en IPA, para mostrar (§5.2: la UI muestra IPA)
     pub expected_display: String,
+    /// Nombre amigable del fonema esperado («la «th» de «think»»), para
+    /// quien no lee IPA; None en los problemas a nivel de palabra
+    pub expected_sound: Option<String>,
     /// Fonema oído, si lo hubo
     pub heard: Option<String>,
     /// Fonema oído en IPA
     pub heard_display: Option<String>,
+    /// Nombre amigable del fonema oído
+    pub heard_sound: Option<String>,
     pub kind: IssueKind,
     /// Consejo articular en español (plantilla determinista, offline)
     pub tip: Option<String>,
@@ -342,8 +347,10 @@ fn issues_for(step: &Step) -> Vec<PhonemeIssue> {
                 Some(PhonemeIssue {
                     expected: e.clone(),
                     expected_display: phones::ipa(e),
+                    expected_sound: Some(phones::sound_name(e)),
                     heard: Some(h.clone()),
                     heard_display: Some(phones::ipa(h)),
+                    heard_sound: Some(phones::sound_name(h)),
                     kind: IssueKind::Substituted,
                     tip: phones::tip(e)
                         .map(str::to_string)
@@ -356,8 +363,10 @@ fn issues_for(step: &Step) -> Vec<PhonemeIssue> {
                 Some(PhonemeIssue {
                     expected: e.clone(),
                     expected_display: phones::ipa(e),
+                    expected_sound: Some(phones::sound_name(e)),
                     heard: None,
                     heard_display: None,
+                    heard_sound: None,
                     kind: IssueKind::Missing,
                     tip: phones::tip(e)
                         .map(str::to_string)
@@ -370,13 +379,15 @@ fn issues_for(step: &Step) -> Vec<PhonemeIssue> {
                 Some(PhonemeIssue {
                     expected: String::new(),
                     expected_display: String::new(),
+                    expected_sound: None,
                     heard: Some(h.clone()),
                     heard_display: Some(phones::ipa(h)),
+                    heard_sound: Some(phones::sound_name(h)),
                     kind: IssueKind::Extra,
                     tip: if phones::is_vowel(h) {
                         Some(phones::epenthesis_tip().to_string())
                     } else {
-                        Some(format!("Sobra el sonido {}", phones::ipa(h)))
+                        Some(format!("Sobró {} — repítelo sin ese sonido extra", phones::sound_name(h)))
                     },
                     typical: false,
                 })
@@ -455,8 +466,10 @@ pub fn score(target: &str, heard: &str) -> Result<PronunciationScore, String> {
                     all_issues.push(PhonemeIssue {
                         expected: expected.clone(),
                         expected_display: phones::word_ipa(&dict::variants(expected)[0]),
+                        expected_sound: None,
                         heard: Some(heard_words[*hi].clone()),
                         heard_display: None,
+                        heard_sound: None,
                         kind: IssueKind::NotRecognized,
                         tip: Some(format!(
                             "No reconocí «{}» al comparar; pronuncia «{expected}» más despacio y separando sonidos",
@@ -482,8 +495,10 @@ pub fn score(target: &str, heard: &str) -> Result<PronunciationScore, String> {
                 all_issues.push(PhonemeIssue {
                     expected: expected.clone(),
                     expected_display: phones::word_ipa(&dict::variants(expected)[0]),
+                    expected_sound: None,
                     heard: None,
                     heard_display: None,
+                    heard_sound: None,
                     kind: IssueKind::Missing,
                     tip: Some(format!("No se escuchó «{expected}»; pronuncia la palabra completa")),
                     typical: false,
@@ -508,8 +523,10 @@ pub fn score(target: &str, heard: &str) -> Result<PronunciationScore, String> {
                 all_issues.push(PhonemeIssue {
                     expected: String::new(),
                     expected_display: String::new(),
+                    expected_sound: None,
                     heard: Some(h.clone()),
                     heard_display: None,
+                    heard_sound: None,
                     kind: IssueKind::Extra,
                     tip: Some(format!("Sobró la palabra «{h}»")),
                     typical: false,
@@ -588,6 +605,13 @@ mod tests {
         // La UI muestra IPA, no ARPAbet (§5.2)
         assert_eq!(issue.expected_display, "θ");
         assert_eq!(issue.heard_display.as_deref(), Some("s"));
+        // Y también el nombre amigable con palabra de ejemplo: quien no
+        // lee IPA entiende qué dijo y qué se esperaba
+        assert_eq!(
+            issue.expected_sound.as_deref(),
+            Some("la «th» sorda de «think» (lengua entre los dientes)")
+        );
+        assert_eq!(issue.heard_sound.as_deref(), Some("la «s» de «sun»"));
     }
 
     #[test]

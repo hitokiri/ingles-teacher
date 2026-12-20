@@ -104,10 +104,14 @@ export interface PhonemeIssue {
   expected: string
   /** Fonema esperado en IPA, para mostrar */
   expected_display: string
+  /** Nombre amigable del esperado («la «th» de «think»»), null a nivel de palabra */
+  expected_sound: string | null
   /** Fonema oído, si lo hubo */
   heard: string | null
   /** Fonema oído en IPA */
   heard_display: string | null
+  /** Nombre amigable del oído, null a nivel de palabra */
+  heard_sound: string | null
   kind: IssueKind
   /** Consejo articular en español */
   tip: string | null
