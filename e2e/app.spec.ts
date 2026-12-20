@@ -33,6 +33,22 @@ test('muestra los modulos del plan', async ({ page }) => {
   await expect(page.getByTestId('module-pronunciation')).toContainText('En progreso')
 })
 
+test('el generador rellena la palabra objetivo según el nivel', async ({ page }) => {
+  await page.goto('/')
+
+  await page.getByTestId('word-random').click()
+  await expect(page.getByTestId('pron-target')).not.toHaveValue('')
+
+  await page.getByTestId('word-level').selectOption('dificil')
+  const primera = await page.getByTestId('pron-target').inputValue()
+  await page.getByTestId('word-random').click()
+  const segunda = await page.getByTestId('pron-target').inputValue()
+  expect(segunda).not.toBe('')
+  // La palabra generada se puede grabar y puntuar como cualquier otra
+  await expect(page.getByTestId('pron-record')).toBeVisible()
+  expect(primera).not.toBe(segunda)
+})
+
 test('la prueba de micrófono empieza y detiene la escucha', async ({ page }) => {
   await page.goto('/')
   await openSettings(page)

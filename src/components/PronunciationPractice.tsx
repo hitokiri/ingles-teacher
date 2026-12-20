@@ -19,6 +19,7 @@ import {
   type Verdict,
 } from '../lib/tauri'
 import { loadSettings } from '../lib/settings'
+import { LEVELS, pool, randomWord, type LevelFilter } from '../lib/wordbank'
 
 /** Textos por veredicto (umbrales y acciones de PLAN §5.4). */
 const VERDICT_UI: Record<Verdict, { label: string; action: string }> = {
@@ -42,6 +43,8 @@ const ISSUE_LABEL: Record<IssueKind, string> = {
  */
 export default function PronunciationPractice() {
   const [target, setTarget] = useState('')
+  // Ojo: `level` sin más ya es el nivel de audio del medidor; el del banco es wordLevel
+  const [wordLevel, setWordLevel] = useState<LevelFilter>('facil')
   const [recording, setRecording] = useState(false)
   const [level, setLevel] = useState(0)
   const [seconds, setSeconds] = useState(0)
@@ -162,8 +165,8 @@ export default function PronunciationPractice() {
     <section className="pronunciation" aria-labelledby="pron-titulo">
       <h2 id="pron-titulo">Practicar pronunciación</h2>
       <p className="hint">
-        Escribe una palabra, grábala y te digo qué tan cerca estuviste. Comparación fonema a
-        fonema con el diccionario CMU, todo local.
+        Escribe una palabra (o pulsa 🎲 para una al azar), grábala y te digo qué tan cerca
+        estuviste. Comparación fonema a fonema con el diccionario CMU, todo local.
       </p>
 
       <div className="mic-actions pron-controls">
@@ -177,7 +180,39 @@ export default function PronunciationPractice() {
           disabled={busy}
           autoComplete="off"
           spellCheck={false}
+          // Autocompletado con el banco local: ayuda si no se recuerda la ortografía
+          list="palabras-banco"
         />
+        <datalist id="palabras-banco">
+          {pool('todas').map((word) => (
+            <option key={word} value={word} />
+          ))}
+        </datalist>
+        {/* El generador evita las palabras que ya se saben: banco local con niveles */}
+        <label htmlFor="word-level">Nivel</label>
+        <select
+          id="word-level"
+          data-testid="word-level"
+          value={wordLevel}
+          onChange={(e) => setWordLevel(e.target.value as LevelFilter)}
+          disabled={busy}
+        >
+          {LEVELS.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.label}
+            </option>
+          ))}
+        </select>
+        <button
+          type="button"
+          className="btn-secondary"
+          onClick={() => setTarget(randomWord(wordLevel, target))}
+          disabled={busy}
+          title="Una palabra al azar del nivel elegido"
+          data-testid="word-random"
+        >
+          🎲 Palabra al azar
+        </button>
         <button type="button" onClick={toggle} disabled={busy} data-testid="pron-record">
           {recording ? 'Detener' : 'Grabar'}
         </button>

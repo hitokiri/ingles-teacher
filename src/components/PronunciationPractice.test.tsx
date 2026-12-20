@@ -5,6 +5,7 @@ import { invoke } from '@tauri-apps/api/core'
 import PronunciationPractice from './PronunciationPractice'
 import { mockInvoke, mockListen } from '../test-setup'
 import type { ProsodyReport, PronunciationScore } from '../lib/tauri'
+import { WORD_BANK } from '../lib/wordbank'
 
 const estadoOk = { recording: true, device: 'Micrófono', sample_rate: 48000, channels: 1 }
 
@@ -114,6 +115,33 @@ describe('PronunciationPractice', () => {
     const input = screen.getByTestId('pron-target')
     expect(input).toBeVisible()
     expect(screen.getByLabelText('Palabra objetivo')).toBe(input)
+  })
+
+  it('el generador rellena el objetivo con una palabra del nivel elegido', async () => {
+    render(<PronunciationPractice />)
+
+    await userEvent.click(screen.getByTestId('word-random'))
+    const facil = (screen.getByTestId('pron-target') as HTMLInputElement).value
+    expect(WORD_BANK.facil).toContain(facil)
+
+    // Al cambiar de nivel, la siguiente sale del otro banco
+    await userEvent.selectOptions(screen.getByTestId('word-level'), 'dificil')
+    await userEvent.click(screen.getByTestId('word-random'))
+    const dificil = (screen.getByTestId('pron-target') as HTMLInputElement).value
+    expect(WORD_BANK.dificil).toContain(dificil)
+    expect(dificil).not.toBe(facil)
+  })
+
+  it('el campo de palabra ofrece autocompletado con el banco', () => {
+    render(<PronunciationPractice />)
+    const input = screen.getByTestId('pron-target')
+    expect(input.getAttribute('list')).toBe('palabras-banco')
+    const list = document.getElementById('palabras-banco')
+    expect(list).not.toBeNull()
+    // Todas las palabras del banco están disponibles para autocompletar
+    expect(list?.querySelectorAll('option').length).toBe(
+      WORD_BANK.facil.length + WORD_BANK.media.length + WORD_BANK.dificil.length,
+    )
   })
 
   it('sin palabra ni audio no se puede puntuar', () => {
