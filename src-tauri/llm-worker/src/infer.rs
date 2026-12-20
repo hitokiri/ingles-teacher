@@ -19,17 +19,16 @@ use llama_cpp_2::llama_batch::LlamaBatch;
 use llama_cpp_2::model::params::LlamaModelParams;
 use llama_cpp_2::model::{LlamaChatMessage, LlamaChatTemplate, LlamaModel};
 use llama_cpp_2::sampling::LlamaSampler;
-use llama_cpp_2::token::logit_bias::LlamaLogitBias;
 use llama_cpp_2::token::LlamaToken;
-use llama_cpp_2::vocab::LlamaVocab;
 use serde::{Deserialize, Serialize};
 
 /// Contexto máximo: una conversación de práctica no necesita 8k.
 const N_CTX: u32 = 4096;
 const N_BATCH: usize = 1024;
-/// Respuestas del compañero: cortas (2-4 frases). El presupuesto sólo
-/// acota la repetición patológica; el razonamiento ya no se lo come porque
-/// los tokens de `<think>` quedan vetados en el muestreo.
+/// Respuestas del compañero: cortas (2-4 frases). También acota los
+/// extravíos de razonamiento: cuando el modelo se pone a `<think>` sin
+/// cierre se gasta el presupuesto, `clean_response` no encuentra respuesta
+/// útil y `chat` reintenta con otra semilla (ver MAX_ATTEMPTS).
 const MAX_NEW_TOKENS: usize = 512;
 /// Turnos que se conservan como máximo al armar el prompt (la app también
 /// recorta; esto es la red de seguridad del contexto).
@@ -220,27 +219,6 @@ fn clean_response(raw: &str) -> Option<String> {
     }
 }
 
-/// Tokens que se veta muestrear: las etiquetas de razonamiento de los modelos
-/// Qwen híbridos. Medido con Qwen3.5-2B, aun en modo no-pensante el modelo
-/// reentra en `<think>` en ~1 de cada 2 intentos y se come el presupuesto;
-/// con el logit en -inf (el mismo valor que llama.cpp usa para tokens
-/// suprimidos) se le fuerza a responder directo. Si la etiqueta no fuera un
-/// token único del vocabulario no podría vetarse y quedaría la reintento
-/// como red de seguridad.
-fn thinking_bias(vocab: &LlamaVocab<'_>) -> Vec<LlamaLogitBias> {
-    let mut biases = Vec::new();
-    if std::env::var("LLM_NO_BIAS").is_ok() {
-        return biases; // A/B temporal
-    }
-    for tag in ["<think>", "</think>"] {
-        match vocab.tokenize(tag.as_bytes(), false, true).as_slice() {
-            [single] => biases.push(LlamaLogitBias::new(*single, f32::NEG_INFINITY)),
-            _ => log::warn!("La etiqueta {tag} no es un token único; no se puede vetar"),
-        }
-    }
-    biases
-}
-
 /// Un intento de generación: contexto nuevo, prompt evaluado y muestreo hasta
 /// el presupuesto (o EOG). Devuelve el texto crudo y las tokens/seg.
 fn generate_once(
@@ -275,13 +253,13 @@ fn generate_once(
         pos = tokens.len() as i32;
     }
 
-    // Generar: etiquetas de razonamiento vetadas en el muestreo (ver
-    // thinking_bias); temperatura baja-media (a 0.7 el modelo de 2B se
-    // distrae o responde en español), semilla variable (cada respuesta
-    // distinta, como una conversación real)
-    let biases = thinking_bias(&vocab);
+    // Generar: temperatura baja-media (a 0.7 el modelo de 2B se distrae o
+    // responde en español), semilla variable (cada respuesta distinta, como
+    // una conversación real). El razonamiento NO se veta en el muestreo:
+    // medido, el veto (logit -inf en `<think>`/`</think>`) corrompía la
+    // generación — frases cortadas a mitad —; en vez de eso la respuesta se
+    // limpia y se reintenta (ver clean_response y MAX_ATTEMPTS).
     let mut sampler = LlamaSampler::chain_simple([
-        LlamaSampler::logit_bias(model.n_vocab(), &biases),
         LlamaSampler::top_k(40),
         LlamaSampler::top_p(0.9, 1),
         LlamaSampler::temp(0.5),
@@ -317,10 +295,11 @@ fn generate_once(
     Ok((String::from_utf8_lossy(&out).into_owned(), tokens_per_second))
 }
 
-/// Intentos máximos de generación: red de seguridad para cuando el modelo no
-/// produce respuesta utilizable (el veto de `<think>` debería hacerlo raro);
-/// con otra semilla suele responder directo.
-const MAX_ATTEMPTS: u32 = 3;
+/// Intentos máximos de generación: red de seguridad para cuando el modelo se
+/// distrae pensando (medido con Qwen3.5-2B: ~1 de cada 3 intentos se gasta
+/// el presupuesto en `<think>` sin cierre). Con otra semilla suele responder
+/// directo; cuatro intentos dejan la probabilidad de fallar los cuatro en ~1 %.
+const MAX_ATTEMPTS: u32 = 4;
 
 /// Responde como compañero dados los turnos previos (bloqueante).
 ///
@@ -564,7 +543,13 @@ mod tests {
             reply["tokens_per_second"].as_f64().unwrap_or(0.0),
         );
         assert_eq!(reply["ok"], serde_json::json!(true), "respuesta: {line}");
-        assert!(!reply["text"].as_str().unwrap_or("").is_empty());
+        let text = reply["text"].as_str().unwrap_or("");
+        assert!(!text.is_empty());
+        // Red de seguridad contra respuestas truncadas o degeneradas: el veto
+        // de <think> en el muestreo producía fragmentos («That's», «do you»)
+        // que pasaban el chequeo de «no vacía». Una respuesta sana del
+        // compañero (2-4 frases con pregunta final) siempre mide más que esto.
+        assert!(text.len() >= 15, "respuesta truncada o degenerada: {text:?}");
 
         let status = child.wait().unwrap();
         assert!(status.success(), "el worker terminó con {status}");
