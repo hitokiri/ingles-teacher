@@ -67,11 +67,6 @@ pub fn variants(word: &str) -> Vec<Vec<String>> {
     }
 }
 
-/// Cuántas palabras distintas tiene el diccionario (salud de los datos).
-pub fn len() -> usize {
-    dict().len()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -80,10 +75,11 @@ mod tests {
     fn el_diccionario_se_carga_completo() {
         // El CMU tiene ~134k palabras; si el include_str! se rompiera,
         // esto fallaría en vez de descubrirlo en producción
+        let words = dict().len();
         assert!(
-            len() > 100_000,
+            words > 100_000,
             "diccionario sospechosamente pequeño: {}",
-            len()
+            words
         );
     }
 
