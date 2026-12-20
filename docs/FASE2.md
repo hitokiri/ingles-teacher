@@ -94,3 +94,24 @@ matiz de licencia anotado: el export se hace en la máquina de desarrollo, el
 `.onnx` resultante queda excluido del repo (binario grande, como los modelos
 whisper) y se descarga/obtiene en runtime con el mismo patrón de verificación
 SHA-256 que los modelos de reconocimiento.
+
+## Actualización 2026-12-20: export hecho y contrato verificado
+
+El paso 1 de la lista quedó ejecutado en la máquina de desarrollo:
+
+- `scripts/export_align_onnx.py` corrió con el bundle oficial
+  (`torchaudio.pipelines.MMS_FA`, pesos de Meta) y produjo
+  `model.onnx` (1.2 GB, ejes dinámicos de muestras y cuadros, opset 17) +
+  `labels.json` (29 etiquetas, estrella al final), en `~/.cache/ingles-align-onnx`
+  (fuera del repo, como los pesos whisper).
+- `scripts/check_align_onnx.py` verifica el contrato que consumirá Rust:
+  el grafo carga en onnxruntime, acepta cualquier duración (2.55 s → 127
+  cuadros, 0.5 s → 24; ~50 cuadros/s), la salida es `(1, cuadros, 29)` en
+  log-softmax, y con voz real (`say` de macOS, archivo temporal, nada se
+  commitea) el camino greedy recupera 15/15 letras del texto pronunciado.
+  Nota: una señal sintética de tono fijo sirve para las formas, pero no para
+  probar estructura — los posteriors salen planos con tono puro; la prueba
+  de estructura usa voz real.
+
+Siguiente: paso 2, módulo `align/` (segmentación CTC + Viterbi) con
+onnxruntime-rs.
