@@ -334,6 +334,56 @@ mod tests {
         leer_wav16(&std::fs::read(&wav).unwrap())
     }
 
+    /// Calibra el umbral de «letra floja» de la UI con voz sintética
+    /// (manual, necesita el modelo y macOS):
+    ///   cargo test --manifest-path src-tauri/Cargo.toml -- --ignored calibrar_gop -- --nocapture
+    ///
+    /// Pronuncia palabras que cubren las letras difíciles para
+    /// hispanohablantes y muestra la distribución del GOP por letra de
+    /// palabras BIEN pronunciadas: el umbral de la UI debe quedar por
+    /// debajo de esa distribución para no marcar falsos positivos.
+    #[test]
+    #[ignore]
+    fn calibrar_gop_con_voz_sintetica() {
+        let home = std::env::var("HOME").unwrap_or_default();
+        let dir = Path::new(&home).join("Library/Application Support/com.ingles.teacher/models");
+        if !Aligner::is_available(&dir) {
+            eprintln!("Sin modelo de alineación instalado; prueba omitida");
+            return;
+        }
+        let aligner = Aligner::load(&dir).unwrap();
+
+        // Letras difíciles: oclusivas, th, r, grupos consonánticos
+        let words = [
+            "pencil", "think", "three", "world", "buffer", "apple", "orange",
+            "purple", "speech", "birthday", "weather", "brother", "children",
+            "yellow", "school", "violet",
+        ];
+
+        let mut gops: Vec<(f32, char, String)> = Vec::new();
+        for word in words {
+            let samples = vozar(word);
+            let alignment = aligner.align(&samples, word).unwrap_or_else(|e| panic!("'{word}': {e}"));
+            for (ch, span) in alignment.chars.iter().zip(&alignment.spans) {
+                gops.push((span.gop, ch.chars().next().unwrap(), word.to_string()));
+            }
+        }
+
+        gops.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap());
+        for (gop, ch, word) in &gops {
+            println!("{gop:8.2}  {ch}  {word}");
+        }
+        let n = gops.len();
+        let pct = |q: f32| gops[((n - 1) as f32 * q).round() as usize].0;
+        println!(
+            "n={n}  min={:.2}  p5={:.2}  p25={:.2}  mediana={:.2}",
+            gops[0].0,
+            pct(0.05),
+            pct(0.25),
+            pct(0.5)
+        );
+    }
+
     /// Necesita el modelo de alineación en la carpeta de la app y macOS
     /// (`say`/`afconvert`). Se corre a mano:
     ///   cargo test -- --ignored

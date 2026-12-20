@@ -2,12 +2,16 @@
 
 use serde::Serialize;
 
-/// Estado de los motores de voz cargados en memoria.
+/// Disponibilidad real de los motores de voz (lo que el usuario puede usar
+/// ahora, no «qué está cargado en memoria»: los modelos se cargan y liberan
+/// bajo demanda).
 #[derive(Debug, Clone, Serialize)]
 pub struct AudioStatus {
-    /// Motor de reconocimiento de voz (STT)
+    /// Hay un modelo de reconocimiento de voz descargado y activo: la app
+    /// puede transcribir (STT)
     pub stt: bool,
-    /// Motor de sintesis de voz (TTS)
+    /// Hay síntesis de voz del sistema (`say`): la app puede leer en voz
+    /// alta (TTS)
     pub tts: bool,
 }
 

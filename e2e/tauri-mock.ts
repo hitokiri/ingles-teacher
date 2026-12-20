@@ -117,7 +117,8 @@ const mockInvoke = (cmd, args) => {
         version: '0.1.0-e2e',
         os: 'macos',
         arch: 'aarch64',
-        audio: { stt: false, tts: false },
+        // Espejo del backend real: STT listo solo con modelo descargado
+        audio: { stt: state.downloaded.length > 0, tts: true },
       })
 
     case 'start_listening':

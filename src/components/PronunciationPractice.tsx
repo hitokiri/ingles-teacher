@@ -613,6 +613,8 @@ const WEAK_GOP = -4
 /**
  * Alineación forzada carácter a carácter (Fase 2, MMS-FA local): cada
  * letra con su intervalo y una marca cuando el modelo apenas la sostiene.
+ * Sirve para ver DÓNDE dentro de la palabra sonó flojo (los problemas de
+ * arriba dicen QUÉ sonido cambió; esto dice en qué letra ocurrió).
  * La alineación cubre todo el texto; el aviso de cola que falta es red de
  * seguridad por si el backend cambiara de contrato.
  */
@@ -622,7 +624,12 @@ function AlignmentPanel({ alignment }: { alignment: Alignment }) {
 
   return (
     <div className="alignment" data-testid="alignment-panel">
-      <h3>Letra a letra</h3>
+      <h3>Tu palabra, letra por letra</h3>
+      <p className="hint alignment-legend" data-testid="alignment-legend">
+        Cada letra muestra qué tan clara sonó: <strong>normal = clara</strong>,{' '}
+        <span className="weak-sample">ámbar = floja</span>. Las flojas son las que
+        conviene repetir despacio, escuchando primero el modelo.
+      </p>
       <ul className="alignment-chars" data-testid="alignment-chars">
         {alignment.spans.map((span, i) => (
           <li

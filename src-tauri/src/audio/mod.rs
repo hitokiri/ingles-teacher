@@ -10,8 +10,6 @@
 pub mod capture;
 pub mod wav;
 
-use crate::types::AudioStatus;
-
 /// Frecuencia de trabajo del pipeline (la que piden tanto sherpa-onnx como whisper).
 pub const SAMPLE_RATE: u32 = 16_000;
 /// Mono: el reconocimiento de voz no se beneficia de canales separados.
@@ -34,11 +32,6 @@ pub enum SttEngine {
     SherpaOnnx,
     /// whisper.cpp por lotes: mas preciso, para calificar pronunciacion.
     Whisper,
-}
-
-/// Estado de los motores: al inicio de la app nada esta cargado.
-pub fn status() -> AudioStatus {
-    AudioStatus { stt: false, tts: false }
 }
 
 #[cfg(test)]

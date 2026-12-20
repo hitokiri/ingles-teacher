@@ -779,6 +779,16 @@ h3 {
   font-weight: 650;
 }
 
+.alignment-legend {
+  margin: 0 0 0.625rem;
+}
+
+/* Muestra de la leyenda: igual que una letra floja real */
+.alignment-legend .weak-sample {
+  color: var(--warn);
+  text-decoration: underline wavy;
+}
+
 .alignment-chars {
   display: flex;
   flex-wrap: wrap;

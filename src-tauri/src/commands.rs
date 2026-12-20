@@ -7,14 +7,14 @@ use tauri::{AppHandle, Emitter, State};
 
 use crate::audio::{
     capture::{Recorder, RecordingState, STATE_EVENT},
-    status as audio_status, SAMPLE_RATE,
+    SAMPLE_RATE,
 };
 use crate::models::{ModelInfo, ModelManager};
 use crate::prosody::{self, ProsodyReport};
 use crate::pronounce::{self, PronunciationScore};
 use crate::tts;
 use crate::stt::{Transcription, WhisperEngine};
-use crate::types::Health;
+use crate::types::{AudioStatus, Health};
 
 /// Estado compartido de la grabación.
 pub struct AudioState {
@@ -32,15 +32,19 @@ impl Default for AudioState {
     }
 }
 
-/// Salud del backend: versión, plataforma y qué motores de voz hay cargados.
+/// Salud del backend: versión, plataforma y disponibilidad real de los
+/// motores de voz (modelo de transcripción en disco + síntesis del sistema).
 #[tauri::command]
-pub fn health() -> Health {
+pub fn health(models: State<'_, ModelManager>) -> Health {
     Health {
         ok: true,
         version: env!("CARGO_PKG_VERSION").to_string(),
         os: std::env::consts::OS.to_string(),
         arch: std::env::consts::ARCH.to_string(),
-        audio: audio_status(),
+        audio: AudioStatus {
+            stt: models.active_path().is_some(),
+            tts: tts::available(),
+        },
     }
 }
 

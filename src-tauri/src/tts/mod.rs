@@ -150,9 +150,21 @@ pub fn speak(text: &str, voice: Option<&str>, rate: Option<i32>) -> Result<(), S
     }
 }
 
+/// ¿Hay síntesis de voz del sistema disponible? La barra de estado la
+/// reporta como «TTS listo»; en macOS `say` viene con el sistema.
+pub fn available() -> bool {
+    std::path::Path::new("/usr/bin/say").exists()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn la_sintesis_del_sistema_esta_disponible_en_macos() {
+        // La app solo corre en macOS, donde `say` es de sistema
+        assert!(available());
+    }
 
     #[test]
     fn el_sanitize_deja_solo_lo_que_se_puede_hablar() {

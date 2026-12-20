@@ -196,6 +196,10 @@ describe('PronunciationPractice', () => {
       expect(mockInvoke).toHaveBeenCalledWith('align_pronunciation', { target: 'think' }),
     )
     expect(screen.getByTestId('alignment-panel')).toBeInTheDocument()
+    // La leyenda explica para qué sirve el panel (quien no sabe qué es GOP
+    // debe entender qué significan las letras de colores)
+    expect(screen.getByTestId('alignment-legend')).toHaveTextContent('normal = clara')
+    expect(screen.getByTestId('alignment-legend')).toHaveTextContent('ámbar = floja')
     // Las cuatro letras alineadas, en orden
     const chars = screen.getAllByTestId(/^align-char-/)
     expect(chars.map((node) => node.textContent)).toEqual(['t', 'h', 'i', 'n'])
