@@ -589,8 +589,8 @@ function AlignmentPanel({ alignment }: { alignment: Alignment }) {
       </ul>
       {weak > 0 && (
         <p className="hint" data-testid="alignment-weak">
-          {weak === 1 ? 'Una letra sonó lejos' : `${weak} letras sonaron lejos`} de lo esperado (
-          marcadas). Repítelas con más aire y claridad.
+          {weak === 1 ? 'Una letra sonó lejos' : `${weak} letras sonaron lejos`} de lo esperado
+          (marcadas). Repítelas con más aire y claridad.
         </p>
       )}
       {missing.length > 0 && (
