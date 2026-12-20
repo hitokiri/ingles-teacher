@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { loadSettings } from '../lib/settings'
+import { TOPICS_BUILT_IN, canonicalTopic, loadCustomTopics, saveCustomTopics } from '../lib/topics'
 import {
   EVENTS,
   llmChat,
@@ -49,11 +50,24 @@ export default function Conversation({
   /** El compañero está pensando (o transcribiendo lo último grabado) */
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  /** Tema elegido para la charla; null = libre */
+  const [topic, setTopic] = useState<string | null>(null)
+  /** Temas propios que ya agregó quien practica */
+  const [customTopics, setCustomTopics] = useState<string[]>(loadCustomTopics)
+  /** Lo que se escribe en el campo «agregar tema propio» */
+  const [newTopic, setNewTopic] = useState('')
   // El callback del VAD no debe quedarse con valores viejos: vive en refs
   // (mismo truco que MicTest y PronunciationPractice)
   const recordingRef = useRef(false)
   const messagesRef = useRef<Message[]>([])
+  const topicRef = useRef<string | null>(null)
   const chatRef = useRef<HTMLDivElement | null>(null)
+
+  /** Cambia el tema de la charla (estado y ref, para el callback del VAD). */
+  function chooseTopic(next: string | null) {
+    topicRef.current = next
+    setTopic(next)
+  }
 
   function append(message: Message) {
     messagesRef.current = [...messagesRef.current, message]
@@ -145,7 +159,9 @@ export default function Conversation({
     const history: LlmTurn[] = messagesRef.current.map(({ role, text }) => ({ role, text }))
     setBusy(true)
     try {
-      const reply = await llmChat(history)
+      // El tema se lee de la ref: el fin de turno (VAD) puede llegar desde un
+      // callback creado en el primer render, y el estado de ahí estaría viejo
+      const reply = await llmChat(history, topicRef.current)
       append({
         role: 'assistant',
         text: reply.text,
@@ -200,6 +216,41 @@ export default function Conversation({
     }
   }
 
+  /** Un tema sugerido al azar (distinto del actual si se puede). */
+  function randomTopic() {
+    const pool = TOPICS_BUILT_IN.filter((t) => t !== topicRef.current)
+    const next = pool[Math.floor(Math.random() * pool.length)]
+    if (next) chooseTopic(next)
+  }
+
+  /** Agrega un tema propio (si no existe ya) y lo deja elegido. */
+  function addTopic(event: FormEvent) {
+    event.preventDefault()
+    const name = newTopic.trim()
+    if (!name) return
+    // Si ya existe (sugerido o propio), se elige el canónico en vez de duplicar
+    const canonical = canonicalTopic(name)
+    if (!canonical) {
+      const next = [...customTopics, name]
+      setCustomTopics(next)
+      saveCustomTopics(next)
+      chooseTopic(name)
+    } else {
+      chooseTopic(canonical)
+    }
+    setNewTopic('')
+  }
+
+  /** Quita el tema propio que está elegido y vuelve a charla libre. */
+  function removeTopic() {
+    const current = topicRef.current
+    if (!current) return
+    const next = customTopics.filter((t) => t !== current)
+    setCustomTopics(next)
+    saveCustomTopics(next)
+    chooseTopic(null)
+  }
+
   return (
     <div className="conversation-page" data-testid="conversation-page">
       <div className="conversation-page-header">
@@ -228,12 +279,84 @@ export default function Conversation({
           </div>
         ) : (
           <>
+            {/* Tema de la charla: sugeridos, al azar o propios. Se aplica a
+                partir del siguiente turno (la charla seguida no se corta) */}
+            <div className="chat-topics" data-testid="chat-topics">
+              <label className="chat-topics-label" htmlFor="chat-topic">
+                Tema de la charla
+              </label>
+              <select
+                id="chat-topic"
+                data-testid="chat-topic-select"
+                value={topic ?? ''}
+                onChange={(event) => chooseTopic(event.target.value || null)}
+              >
+                <option value="">Libre (lo que se ofrezca)</option>
+                <optgroup label="Temas sugeridos">
+                  {TOPICS_BUILT_IN.map((name) => (
+                    <option key={name} value={name}>
+                      {name}
+                    </option>
+                  ))}
+                </optgroup>
+                {customTopics.length > 0 && (
+                  <optgroup label="Tus temas">
+                    {customTopics.map((name) => (
+                      <option key={name} value={name}>
+                        {name}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+              </select>
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={randomTopic}
+                data-testid="chat-topic-random"
+              >
+                🎲 Al azar
+              </button>
+              {topic !== null && customTopics.includes(topic) && (
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={removeTopic}
+                  data-testid="chat-topic-remove"
+                >
+                  ✕ Quitar
+                </button>
+              )}
+            </div>
+
+            <form className="chat-topics-add" onSubmit={addTopic} data-testid="chat-topics-add">
+              <label className="sr-only" htmlFor="chat-topic-new">
+                Tema propio para practicar
+              </label>
+              <input
+                id="chat-topic-new"
+                data-testid="chat-topic-new"
+                value={newTopic}
+                onChange={(event) => setNewTopic(event.target.value)}
+                placeholder="¿Un tema tuyo? Ej.: «Mi equipo de fútbol»"
+                autoComplete="off"
+              />
+              <button
+                type="submit"
+                className="btn-secondary"
+                disabled={!newTopic.trim()}
+                data-testid="chat-topic-add"
+              >
+                Agregar
+              </button>
+            </form>
+
             {/* aria-live: lo que responde el compañero se anuncia solo */}
             <div className="chat" ref={chatRef} data-testid="chat-messages" aria-live="polite">
               {messages.length === 0 && (
                 <p className="hint" data-testid="chat-empty">
-                  El compañero te espera: presiona «🎙️ Hablar» y dile hola, o escribe un saludo
-                  abajo.
+                  El compañero te espera: elige un tema (o uno al azar 🎲) y saluda, o presiona
+                  «🎙️ Hablar» y dile hola.
                 </p>
               )}
               {messages.map((message, index) => (

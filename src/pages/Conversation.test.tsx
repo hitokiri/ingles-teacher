@@ -3,6 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { invoke } from '@tauri-apps/api/core'
 import Conversation from './Conversation'
+import { TOPICS_BUILT_IN } from '../lib/topics'
 import { mockInvoke, mockListen } from '../test-setup'
 
 const statusCon = { available: true, path: '/m/Qwen3.5-2B-Q4_K_M.gguf', dir: '/m' }
@@ -56,10 +57,12 @@ describe('Conversation', () => {
     await userEvent.type(screen.getByTestId('chat-input'), 'Hello!')
     await userEvent.click(screen.getByTestId('chat-send'))
 
-    // El historial va completo al worker (la charla es el contexto)
+    // El historial va completo al worker (la charla es el contexto) y con el
+    // tema elegido (null = charla libre)
     await waitFor(() =>
       expect(mockInvoke).toHaveBeenCalledWith('llm_chat', {
         turns: [{ role: 'user', text: 'Hello!' }],
+        topic: null,
       }),
     )
     expect(screen.getByTestId('chat-msg-0')).toHaveTextContent('Hello!')
@@ -123,5 +126,52 @@ describe('Conversation', () => {
         rate: 155,
       }),
     )
+  })
+
+  it('el tema elegido viaja con cada turno', async () => {
+    render(<Conversation onBack={() => {}} onOpenSettings={() => {}} />)
+    await waitFor(() => expect(screen.getByTestId('chat-input')).toBeEnabled())
+
+    await userEvent.selectOptions(screen.getByTestId('chat-topic-select'), 'Viajes y vacaciones')
+    await userEvent.type(screen.getByTestId('chat-input'), 'I love traveling!')
+    await userEvent.click(screen.getByTestId('chat-send'))
+
+    await waitFor(() =>
+      expect(mockInvoke).toHaveBeenCalledWith('llm_chat', {
+        turns: [{ role: 'user', text: 'I love traveling!' }],
+        topic: 'Viajes y vacaciones',
+      }),
+    )
+  })
+
+  it('«Al azar» elige un tema sugerido', async () => {
+    render(<Conversation onBack={() => {}} onOpenSettings={() => {}} />)
+    await waitFor(() => expect(screen.getByTestId('chat-input')).toBeEnabled())
+
+    await userEvent.click(screen.getByTestId('chat-topic-random'))
+
+    const select = screen.getByTestId('chat-topic-select') as HTMLSelectElement
+    // Ya no es charla libre y el tema es uno de la lista sugerida
+    expect(select.value).not.toBe('')
+    expect(TOPICS_BUILT_IN).toContain(select.value)
+  })
+
+  it('un tema propio se guarda, se elige y se puede quitar', async () => {
+    render(<Conversation onBack={() => {}} onOpenSettings={() => {}} />)
+    await waitFor(() => expect(screen.getByTestId('chat-input')).toBeEnabled())
+
+    await userEvent.type(screen.getByTestId('chat-topic-new'), 'Mi equipo de fútbol')
+    await userEvent.click(screen.getByTestId('chat-topic-add'))
+
+    // Queda elegido y persiste en el navegador (sobrevive a cerrar la app)
+    expect(screen.getByTestId('chat-topic-select')).toHaveValue('Mi equipo de fútbol')
+    expect(JSON.parse(localStorage.getItem('ingles-teacher.topics') ?? '[]')).toEqual([
+      'Mi equipo de fútbol',
+    ])
+
+    // Se puede quitar: vuelve a charla libre y el guardado se limpia
+    await userEvent.click(screen.getByTestId('chat-topic-remove'))
+    expect(screen.getByTestId('chat-topic-select')).toHaveValue('')
+    expect(localStorage.getItem('ingles-teacher.topics')).toBe('[]')
   })
 })

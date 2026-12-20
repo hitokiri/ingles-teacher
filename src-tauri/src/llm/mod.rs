@@ -101,8 +101,11 @@ pub fn status(dir: &Path, selected: Option<&Path>) -> LlmStatus {
 
 /// System prompt del compañero (PLAN §7): colega, no evaluador. La
 /// corrección es diferida y amable; lo principal es mantener viva la charla.
-pub fn companion_system() -> String {
-    "Eres el compañero de práctica de inglés de una app. No eres un profesor: \
+///
+/// `topic` es el tema elegido en la interfaz (o null = charla libre): si hay,
+/// se añade una guía para que la conversación gire alrededor de él.
+pub fn companion_system(topic: Option<&str>) -> String {
+    let mut prompt = "Eres el compañero de práctica de inglés de una app. No eres un profesor: \
      eres un amigo con el que se practica hablando, sin vergüenza y sin prisas.\n\n\
      Reglas:\n\
      - Responde SIEMPRE en inglés (aunque te escriban en español o en otro idioma). Adapta tu nivel al de quien escribe: si usa \
@@ -116,7 +119,16 @@ pub fn companion_system() -> String {
      - Si quien escribe se traba, anímale con una frase \
      muy sencilla en inglés y ofrécele la palabra que le faltaba. Nunca respondas en español.\n\
      - Tono informal y cercano: muletillas y humor son bienvenidos."
-        .to_string()
+        .to_string();
+
+    if let Some(topic) = topic.map(str::trim).filter(|t| !t.is_empty()) {
+        prompt.push_str(&format!(
+            "\n\nTema de la conversación: «{topic}». Guía la charla hacia ese tema con \
+             preguntas e ideas que lo inviten; usa vocabulario acorde a él. Si quien \
+             practica quiere hablar de otra cosa, acompáñale sin fuerza."
+        ));
+    }
+    prompt
 }
 
 /// El worker de inferencia: proceso hijo lanzado a la primera mensaje y
@@ -328,7 +340,7 @@ mod tests {
 
     #[test]
     fn el_prompt_del_companero_tiene_sus_reglas() {
-        let s = companion_system();
+        let s = companion_system(None);
         // Colega, no evaluador (§0 del plan)
         assert!(s.contains("compañero"));
         assert!(s.contains("No eres un profesor"));
@@ -339,6 +351,23 @@ mod tests {
         assert!(s.contains("pregunta"));
         assert!(s.contains("By the way"));
         assert!(s.contains("máximo una corrección"));
+        // Sin tema: la charla es libre
+        assert!(!s.contains("Tema de la conversación"));
+    }
+
+    #[test]
+    fn el_tema_elegido_se_refleja_en_el_prompt() {
+        // Con tema: la guía aparece y nombra el tema
+        let s = companion_system(Some("Viajes y vacaciones"));
+        assert!(s.contains("Tema de la conversación"));
+        assert!(s.contains("Viajes y vacaciones"));
+        // Y conserva sus reglas de siempre
+        assert!(s.contains("By the way"));
+
+        // Un tema en blanco (o solo espacios) cuenta como charla libre
+        let vacio = companion_system(Some("   "));
+        assert!(!vacio.contains("Tema de la conversación"));
+        assert_eq!(vacio, companion_system(None));
     }
 
     #[test]

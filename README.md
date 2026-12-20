@@ -18,8 +18,8 @@ hablar o escribir.
 Validado en hardware real (Apple M4 Pro, macOS, micrófono integrado):
 
 - [x] Estructura Tauri v2 + React 19 + TypeScript + Vite
-- [x] Pruebas unitarias (Vitest, 71), e2e (Playwright, 26) y Rust (cargo test,
-      96 de la app + 7 del worker) con mock del backend
+- [x] Pruebas unitarias (Vitest, 74), e2e (Playwright, 28) y Rust (cargo test,
+      97 de la app + 7 del worker) con mock del backend
 - [x] Captura de micrófono con `cpal` + medidor de nivel en la interfaz
 - [x] Fin de turno por VAD de energía (silencio ≥ 700 ms, voz mín 200 ms, máx 20 s) → evento `turn-complete`
 - [x] STT local con whisper.cpp (`whisper-rs`, Metal en Apple Silicon); modelos tiny/base/small
@@ -36,9 +36,10 @@ Validado en hardware real (Apple M4 Pro, macOS, micrófono integrado):
 - [x] Conversación con el compañero (M4): motor de inferencia local (worker
       aparte, llama.cpp con Metal) y catálogo de modelos Qwen3.5 descargables
       con sus bondades y debilidades
-- [x] Conversación con el compañero en la interfaz: hablar (micrófono + fin de
-      turno por VAD) o escribir, transcribir y recibir respuesta del modelo
-      local, con lectura TTS de sus respuestas
+- [x] Conversación con el compañero en la interfaz: elegir el tema de la
+      charla (sugeridos, al azar 🎲 o propios que se guardan), hablar
+      (micrófono + fin de turno por VAD) o escribir, transcribir y recibir
+      respuesta del modelo local, con lectura TTS de sus respuestas
 - [ ] Streaming de transcripción en vivo, correcciones en tarjeta propia,
       vocabulario + SRS, diccionario offline, juegos
 - [ ] Alineación forzada ONNX + GOP (el pendiente grande de F2; decisión y medidas en

@@ -377,19 +377,23 @@ pub fn llm_status(
 /// (proceso aparte: el ggml de llama.cpp no puede convivir en el mismo
 /// binario con el de whisper.cpp, ver `llm/`). La espera es bloqueante y va
 /// a spawn_blocking, como la transcripción.
+///
+/// `topic` es el tema elegido en la interfaz (null = charla libre); afina el
+/// system prompt del compañero para que la charla gire alrededor de él.
 #[tauri::command]
 pub async fn llm_chat(
     models: State<'_, ModelManager>,
     llm_models: State<'_, LlmManager>,
     worker: State<'_, Arc<llm::WorkerManager>>,
     turns: Vec<llm::Turn>,
+    topic: Option<String>,
 ) -> Result<llm::Reply, String> {
     let dir = models.dir().to_path_buf();
     // El modelo elegido en la interfaz (o el primer .gguf del disco)
     let file = llm_models.effective_path();
     let worker = Arc::clone(&worker);
     tauri::async_runtime::spawn_blocking(move || {
-        worker.chat(&dir, file.as_deref(), &llm::companion_system(), &turns)
+        worker.chat(&dir, file.as_deref(), &llm::companion_system(topic.as_deref()), &turns)
     })
     .await
     .map_err(|e| format!("La conversación falló: {e}"))?

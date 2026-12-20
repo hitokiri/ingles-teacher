@@ -212,6 +212,37 @@ test('sin modelo de conversación la vista guía a Configuración', async ({ pag
   await expect(page.getByTestId('settings-page')).toBeVisible()
 })
 
+test('conversar: elegir un tema y conversar sobre él', async ({ page }) => {
+  await page.goto('/')
+  await page.getByTestId('open-conversation').click()
+
+  await page.getByTestId('chat-topic-select').selectOption({ label: 'Viajes y vacaciones' })
+  await page.getByTestId('chat-input').fill('I love traveling!')
+  await page.getByTestId('chat-send').click()
+
+  await expect(page.getByTestId('chat-msg-1')).toContainText('How was your day?', { timeout: 5000 })
+  // El tema viaja con el turno hasta el backend (no se queda en la vista)
+  expect(await page.evaluate(() => window.__e2e_last_chat_topic?.())).toBe('Viajes y vacaciones')
+})
+
+test('conversar: tema al azar y tema propio que se guarda', async ({ page }) => {
+  await page.goto('/')
+  await page.getByTestId('open-conversation').click()
+
+  // 🎲 elige un tema sugerido: ya no es charla libre
+  await page.getByTestId('chat-topic-random').click()
+  const select = page.getByTestId('chat-topic-select')
+  await expect(select).not.toHaveValue('')
+
+  // Un tema propio: queda elegido y persiste en el navegador
+  await page.getByTestId('chat-topic-new').fill('Mi equipo de fútbol')
+  await page.getByTestId('chat-topic-add').click()
+  await expect(select).toHaveValue('Mi equipo de fútbol')
+  expect(await page.evaluate(() => localStorage.getItem('ingles-teacher.topics'))).toBe(
+    '["Mi equipo de fútbol"]',
+  )
+})
+
 test('grabar, parar y transcribir muestra el texto reconocido', async ({ page }) => {
   await page.goto('/')
 

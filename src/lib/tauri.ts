@@ -308,9 +308,13 @@ export async function llmStatus(): Promise<LlmStatus> {
   return invoke<LlmStatus>('llm_status')
 }
 
-/** Manda los turnos previos y recibe la respuesta del compañero (modelo local). */
-export async function llmChat(turns: LlmTurn[]): Promise<LlmReply> {
-  return invoke<LlmReply>('llm_chat', { turns })
+/**
+ * Manda los turnos previos y recibe la respuesta del compañero (modelo local).
+ * `topic` es el tema elegido en la interfaz (null = charla libre): afina el
+ * prompt del compañero para que la charla gire alrededor de él.
+ */
+export async function llmChat(turns: LlmTurn[], topic?: string | null): Promise<LlmReply> {
+  return invoke<LlmReply>('llm_chat', { turns, topic: topic ?? null })
 }
 
 /** Transcribe lo último grabado con el modelo activo. */

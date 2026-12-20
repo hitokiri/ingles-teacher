@@ -756,7 +756,8 @@ h3 {
   width: 100%;
 }
 
-.settings-field select {
+.settings-field select,
+.chat-topics select {
   padding: 0.55rem 0.85rem;
   border: 1px solid var(--line-strong);
   border-radius: 10px;
@@ -766,7 +767,8 @@ h3 {
   transition: border-color 120ms ease;
 }
 
-.settings-field select:hover {
+.settings-field select:hover,
+.chat-topics select:hover {
   border-color: var(--accent);
 }
 
@@ -961,7 +963,9 @@ h3 {
   margin-top: 0.9rem;
 }
 
-.chat-form input {
+/* El input de «agregar tema propio» comparte el estilo del de mensaje */
+.chat-form input,
+.chat-topics-add input {
   flex: 1;
   min-width: 0;
   padding: 0.55rem 0.9rem;
@@ -974,15 +978,46 @@ h3 {
   transition: border-color 120ms ease;
 }
 
-.chat-form input:hover:not(:disabled) {
+.chat-form input:hover:not(:disabled),
+.chat-topics-add input:hover:not(:disabled) {
   border-color: var(--accent);
 }
 
-.chat-form input::placeholder {
+.chat-form input::placeholder,
+.chat-topics-add input::placeholder {
   color: var(--muted);
 }
 
-.chat-form input:disabled {
+.chat-form input:disabled,
+.chat-topics-add input:disabled {
   opacity: 0.55;
   cursor: progress;
+}
+
+/* --- Tema de la charla (selector, al azar y temas propios) --- */
+
+.chat-topics {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+.chat-topics-label {
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+/* El selector acompaña a sus botones en la fila: no estira como el de
+   Configuración (allí la fila es una sola columna) */
+.chat-topics select {
+  max-width: 16rem;
+}
+
+.chat-topics-add {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
 }

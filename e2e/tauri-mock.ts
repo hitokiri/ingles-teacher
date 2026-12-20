@@ -118,6 +118,8 @@ const state = {
   // Modelos de conversacion (el companero): estado aparte del de voz
   llmDownloaded: [],
   llmActive: null,
+  // Ultimo tema mandado al companero (lo leen las pruebas de temas)
+  lastChatTopic: null,
 }
 
 /** Descargas simuladas: id -> { timer, progress } */
@@ -290,7 +292,9 @@ const mockInvoke = (cmd, args) => {
 
     case 'llm_chat':
       // El worker real tarda ~1 s y el modelo responde; el mock contesta al
-      // instante y siempre igual (determinista para las pruebas)
+      // instante y siempre igual (determinista para las pruebas). Anota el
+      // tema para verificar que llega del todo
+      state.lastChatTopic = args.topic ?? null
       return Promise.resolve({
         text: "Hi! I'm doing great, thanks. How was your day?",
         device: 'GPU (Metal)',
@@ -468,3 +472,6 @@ window.__TAURI__ = {
 
 /** Dispara un evento como si lo emitiera el backend: window.__e2e_emit('audio-level', {...}) */
 window.__e2e_emit = (event, payload) => dispatch(event, payload)
+
+/** El ultimo tema que la interfaz mando al companero (null si nunca hubo). */
+window.__e2e_last_chat_topic = () => state.lastChatTopic
