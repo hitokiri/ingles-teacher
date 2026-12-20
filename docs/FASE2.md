@@ -77,3 +77,20 @@ miden con DSP puro sobre el PCM que ya vive en memoria.
 3. GOP casero desde los posterior (esperado vs segundo lugar).
 4. Integrar en `score_pronunciation`: precisión fonema a fonema + timing,
    y calibrar umbrales con el golden set de PLAN §5.7.
+
+## Actualización 2026-12-20: licencias y mirrors
+
+Antes de escribir el script de export se verificó el estado del ecosistema:
+
+| Hallazgo | Detalle |
+|---|---|
+| **Los pesos MMS-FA son CC-BY-NC 4.0** | El código de torchaudio es BSD-2, pero los pesos de Meta (`MMS_FA`) son no comerciales. Todos los mirrors ONNX ya hechos en HF (`onnx-community`, `xycld`, `toc3`) son CC-BY-NC 4.0 también |
+| Consecuencia | La licencia del proyecto está «pendiente de definir»; si alguna vez se vuelve comercial, la ruta MMS-FA queda descartada y se usa el GOP ligero con los token probabilities de whisper-rs (sin modelo extra) |
+| Mirrors no aprovechados | Aunque el export propio es el limpio (una sola vez, offline, pesos de Meta), los mirrors confirman que el grafo ONNX con ejes dinámicos de muestras/frames es viable (1.26 GB fp32, 317 MB uint8) |
+| HF `facebook/mms-fa-300m` | Sigue 401 (gated); el export propio evita depender del Hub |
+
+La decisión (opción b, ONNX + onnxruntime-rs) **se mantiene**, ahora con el
+matiz de licencia anotado: el export se hace en la máquina de desarrollo, el
+`.onnx` resultante queda excluido del repo (binario grande, como los modelos
+whisper) y se descarga/obtiene en runtime con el mismo patrón de verificación
+SHA-256 que los modelos de reconocimiento.
