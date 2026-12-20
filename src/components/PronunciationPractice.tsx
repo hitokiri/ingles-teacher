@@ -228,12 +228,16 @@ export default function PronunciationPractice() {
   )
 }
 
-/** Veredictos en los que conviene comparar escuchando (modelo vs propia voz). */
-const LISTEN_VERDICTS: Verdict[] = ['review', 'wrong']
+/**
+ * Las escuchas comparativas se ofrecen siempre que no esté Correcto:
+ * "Casi…" también cuenta como no dicho bien, y comparar ahí es cuando más
+ * ayuda (la diferencia suele estar en un fonema, no en toda la palabra).
+ */
+const HIDE_LISTEN_FOR: Verdict[] = ['correct']
 
 /**
  * Desglose del resultado: score grande, veredicto, IPA y consejos.
- * En veredictos de fallo añade las dos escuchas: cómo se dice y cómo lo dijiste.
+ * Cuando no se dijo bien añade las dos escuchas: cómo se dice y cómo lo dijiste.
  */
 function PronunciationResult({
   result,
@@ -307,7 +311,7 @@ function PronunciationResult({
         <strong>{verdict.label}</strong> {verdict.action}
       </p>
 
-      {LISTEN_VERDICTS.includes(result.verdict) && (
+      {!HIDE_LISTEN_FOR.includes(result.verdict) && (
         <div className="pron-listen" data-testid="pron-listen">
           <button
             type="button"

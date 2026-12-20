@@ -225,6 +225,40 @@ describe('PronunciationPractice', () => {
     expect(screen.getByTestId('pron-speak-own')).toHaveTextContent('Detener la tuya')
   })
 
+  it('también con «Casi…» se ofrecen las escuchas: no está bien dicho todavía', async () => {
+    vi.mocked(invoke).mockImplementation(async (cmd: string) => {
+      if (cmd === 'start_listening') return estadoOk
+      if (cmd === 'recorded_seconds') return 1.4
+      if (cmd === 'transcribe_last') return { text: 'sink', segments: [] }
+      if (cmd === 'score_pronunciation') return { ...resultado, verdict: 'close' as const }
+      return undefined
+    })
+
+    render(<PronunciationPractice />)
+    await grabarToma()
+    await userEvent.click(screen.getByTestId('pron-practice'))
+    await waitFor(() => expect(screen.getByTestId('pron-score')).toBeInTheDocument())
+
+    expect(screen.getByTestId('pron-listen')).toBeInTheDocument()
+  })
+
+  it('solo con «Correcto» desaparecen las escuchas', async () => {
+    vi.mocked(invoke).mockImplementation(async (cmd: string) => {
+      if (cmd === 'start_listening') return estadoOk
+      if (cmd === 'recorded_seconds') return 1.4
+      if (cmd === 'transcribe_last') return { text: 'sink', segments: [] }
+      if (cmd === 'score_pronunciation') return { ...resultado, verdict: 'correct' as const }
+      return undefined
+    })
+
+    render(<PronunciationPractice />)
+    await grabarToma()
+    await userEvent.click(screen.getByTestId('pron-practice'))
+    await waitFor(() => expect(screen.getByTestId('pron-score')).toBeInTheDocument())
+
+    expect(screen.queryByTestId('pron-listen')).not.toBeInTheDocument()
+  })
+
   it('un fallo del backend se le muestra al usuario', async () => {
     vi.mocked(invoke).mockImplementation(async (cmd: string) => {
       if (cmd === 'start_listening') return estadoOk
