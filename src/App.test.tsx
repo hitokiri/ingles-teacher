@@ -54,6 +54,8 @@ describe('App', () => {
 
     await userEvent.click(screen.getByTestId('open-settings'))
     expect(screen.getByTestId('settings-page')).toBeInTheDocument()
+    // Estando dentro, el botón del encabezado sobra: la vista tiene su volver
+    expect(screen.queryByTestId('open-settings')).not.toBeInTheDocument()
 
     await userEvent.click(screen.getByTestId('settings-back'))
     expect(screen.queryByTestId('settings-page')).not.toBeInTheDocument()

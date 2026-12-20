@@ -17,14 +17,18 @@ function App() {
             </h1>
             <p className="tagline">Tu companero para practicar ingles</p>
           </div>
-          <button
-            type="button"
-            className="btn-secondary"
-            onClick={() => setShowSettings(true)}
-            data-testid="open-settings"
-          >
-            ⚙️ Configuración
-          </button>
+          {/* Estando dentro de configuración el botón sobra: esa vista
+              tiene su propio botón de volver */}
+          {!showSettings && (
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => setShowSettings(true)}
+              data-testid="open-settings"
+            >
+              ⚙️ Configuración
+            </button>
+          )}
         </div>
         <BackendStatus />
       </header>

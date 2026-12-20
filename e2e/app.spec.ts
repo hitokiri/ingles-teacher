@@ -348,7 +348,9 @@ test('la configuración se abre desde el encabezado, es una vista aparte y vuelv
   await expect(page.getByTestId('model-tiny')).toHaveCount(0)
 
   await openSettings(page)
-  // Las tres secciones: audio (micrófono), voz y modelos
+  // Estando dentro, el botón del encabezado desaparece: la vista tiene su volver
+  await expect(page.getByTestId('open-settings')).toHaveCount(0)
+  // Las secciones: audio (micrófono), voz, modelos y modelo de conversación
   await expect(page.getByTestId('settings-mic')).toBeVisible()
   await expect(page.getByTestId('settings-voice')).toBeVisible()
   await expect(page.getByTestId('model-tiny')).toBeVisible()

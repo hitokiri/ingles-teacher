@@ -9,10 +9,10 @@ export interface ModuleInfo {
 }
 
 export const MODULES: ModuleInfo[] = [
-  { id: 'audio', name: 'Captura de audio', description: 'Microfono, VAD y fin de turno', state: 'en-progreso' },
+  { id: 'audio', name: 'Captura de audio', description: 'Microfono, VAD y fin de turno', state: 'listo' },
   { id: 'stt', name: 'Reconocimiento de voz', description: 'Habla a texto, en vivo y por lotes', state: 'en-progreso' },
   { id: 'pronunciation', name: 'Pronunciacion', description: 'Se dice correcta la palabra? Score y fonemas', state: 'en-progreso' },
-  { id: 'conversation', name: 'Conversacion', description: 'Hablar con el companero y que te corrija', state: 'pendiente' },
+  { id: 'conversation', name: 'Conversacion', description: 'Hablar con el companero y que te corrija', state: 'en-progreso' },
   { id: 'vocabulary', name: 'Vocabulario', description: 'Palabras nuevas y repaso espaciado', state: 'pendiente' },
   { id: 'dictionary', name: 'Diccionario', description: 'Busqueda offline con fonetica y ejemplos', state: 'pendiente' },
   { id: 'games', name: 'Juegos', description: 'Matching, anagramas y armar dialogos', state: 'pendiente' },
