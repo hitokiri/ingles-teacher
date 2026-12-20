@@ -59,8 +59,9 @@ portapapeles ni enlaces. Los comandos propios no requieren permisos extra.
 | Comando | Qué hace | Riesgo |
 |---|---|---|
 | `health` | versión y estado de motores | ninguno (solo lectura) |
-| `start_listening` | abre el micrófono | medio: solo se ejecuta con acción explícita del usuario |
+| `start_listening` | abre el micrófono (el elegido en configuración o el default) | medio: solo se ejecuta con acción explícita del usuario |
 | `stop_listening` | cierra el micrófono | ninguno |
+| `list_input_devices` | lista los micrófonos del sistema | ninguno (solo lectura del host de audio) |
 | `audio_state` | consulta si se está escuchando | ninguno |
 | `recorded_seconds` | duración de la última toma | ninguno (solo lectura) |
 | `list_models` | catálogo de modelos | ninguno |

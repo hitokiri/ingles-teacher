@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { loadSettings } from '../lib/settings'
 import {
   EVENTS,
   onEvent,
@@ -80,7 +81,7 @@ export default function MicTest() {
       } else {
         setTranscription(null)
         setTurnNote(null)
-        setInfo(await startListening())
+        setInfo(await startListening(loadSettings().inputDevice))
         recordingRef.current = true
         setRecording(true)
       }

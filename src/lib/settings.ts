@@ -12,9 +12,11 @@ export interface AppSettings {
   voice: string | null
   /** Palabras por minuto del audio de referencia. */
   rate: number
+  /** Micrófono elegido para grabar; null = el default del sistema. */
+  inputDevice: string | null
 }
 
-export const DEFAULT_SETTINGS: AppSettings = { voice: null, rate: 150 }
+export const DEFAULT_SETTINGS: AppSettings = { voice: null, rate: 150, inputDevice: null }
 
 /** Rango del deslizador de ritmo (debe coincidir con tts::MIN/MAX_RATE). */
 export const RATE_MIN = 100
@@ -31,6 +33,7 @@ export function loadSettings(): AppSettings {
     return {
       voice: typeof parsed.voice === 'string' && parsed.voice.trim() ? parsed.voice : null,
       rate: Math.min(RATE_MAX, Math.max(RATE_MIN, rate)),
+      inputDevice: typeof parsed.inputDevice === 'string' && parsed.inputDevice.trim() ? parsed.inputDevice : null,
     }
   } catch {
     return { ...DEFAULT_SETTINGS }

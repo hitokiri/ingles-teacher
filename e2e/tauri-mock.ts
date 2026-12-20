@@ -129,6 +129,13 @@ const mockInvoke = (cmd, args) => {
         channels: 1,
       })
 
+    case 'list_input_devices':
+      // Micrófonos típicos de una MacBook, como los devolvería el backend
+      return Promise.resolve([
+        { name: 'MacBook Pro Microphone', is_default: true },
+        { name: 'External Mic', is_default: false },
+      ])
+
     case 'stop_listening':
       state.recording = false
       return Promise.resolve(undefined)

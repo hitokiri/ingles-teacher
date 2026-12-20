@@ -35,6 +35,7 @@ describe('SettingsPanel', () => {
     expect(JSON.parse(localStorage.getItem('ingles-teacher.settings') ?? '{}')).toEqual({
       voice: 'Alex',
       rate: 150,
+      inputDevice: null,
     })
 
     // jsdom no mueve el range con teclado; fireEvent.change es el camino

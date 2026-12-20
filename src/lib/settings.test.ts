@@ -11,8 +11,8 @@ describe('preferencias de la aplicación', () => {
   })
 
   it('guardar y cargar conserva la configuración', () => {
-    saveSettings({ voice: 'Alex', rate: 170 })
-    expect(loadSettings()).toEqual({ voice: 'Alex', rate: 170 })
+    saveSettings({ voice: 'Alex', rate: 170, inputDevice: 'External Mic' })
+    expect(loadSettings()).toEqual({ voice: 'Alex', rate: 170, inputDevice: 'External Mic' })
   })
 
   it('un guardado dañado no rompe el arranque', () => {

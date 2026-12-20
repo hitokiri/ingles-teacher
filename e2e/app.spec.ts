@@ -1,4 +1,11 @@
 import { expect, test } from '@playwright/test'
+import type { Page } from '@playwright/test'
+
+/** Abre el panel de configuración (modelos, micrófono y voz viven ahí). */
+async function openSettings(page: Page) {
+  await page.getByTestId('open-settings').click()
+  await expect(page.getByTestId('settings-page')).toBeVisible()
+}
 
 test('la app arranca y muestra el nombre', async ({ page }) => {
   await page.goto('/')
@@ -71,6 +78,7 @@ test('el fin de turno del VAD detiene la escucha solo', async ({ page }) => {
 
 test('la descarga de un modelo muestra progreso, termina y se puede activar', async ({ page }) => {
   await page.goto('/')
+  await openSettings(page)
   const tiny = page.getByTestId('model-tiny')
   await expect(tiny).toBeVisible()
 
@@ -91,6 +99,7 @@ test('la descarga de un modelo muestra progreso, termina y se puede activar', as
 test('un fallo de descarga se le muestra al usuario y permite reintentar', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('__e2e_download_fail__', '1'))
   await page.goto('/')
+  await openSettings(page)
   const tiny = page.getByTestId('model-tiny')
 
   await tiny.getByRole('button', { name: 'Descargar' }).click()
@@ -103,6 +112,7 @@ test('un fallo de descarga se le muestra al usuario y permite reintentar', async
 
 test('cancelar una descarga la detiene y avisa', async ({ page }) => {
   await page.goto('/')
+  await openSettings(page)
   const tiny = page.getByTestId('model-tiny')
 
   await tiny.getByRole('button', { name: 'Descargar' }).click()
@@ -117,9 +127,11 @@ test('cancelar una descarga la detiene y avisa', async ({ page }) => {
 test('grabar, parar y transcribir muestra el texto reconocido', async ({ page }) => {
   await page.goto('/')
 
-  // La transcripcion necesita un modelo descargado
+  // La transcripcion necesita un modelo descargado (vive en Configuración)
+  await openSettings(page)
   await page.getByTestId('model-tiny').getByRole('button', { name: 'Descargar' }).click()
   await expect(page.getByTestId('models-note')).toContainText('descargado', { timeout: 5000 })
+  await page.getByTestId('settings-back').click()
 
   await page.getByTestId('mic-toggle').click()
   await expect(page.getByTestId('mic-toggle')).toHaveText('Detener')
@@ -145,9 +157,11 @@ test('la práctica de pronunciación puntúa lo grabado', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('__e2e_heard__', 'sink'))
   await page.goto('/')
 
-  // La transcripcion necesita un modelo descargado
+  // La transcripcion necesita un modelo descargado (vive en Configuración)
+  await openSettings(page)
   await page.getByTestId('model-tiny').getByRole('button', { name: 'Descargar' }).click()
   await expect(page.getByTestId('models-note')).toContainText('descargado', { timeout: 5000 })
+  await page.getByTestId('settings-back').click()
 
   await page.getByTestId('pron-target').fill('think')
   await page.getByTestId('pron-record').click()
@@ -204,8 +218,10 @@ test('en veredicto de fallo se ofrece escuchar el modelo y la propia toma', asyn
   await page.addInitScript(() => localStorage.setItem('__e2e_heard__', 'sink'))
   await page.goto('/')
 
+  await openSettings(page)
   await page.getByTestId('model-tiny').getByRole('button', { name: 'Descargar' }).click()
   await expect(page.getByTestId('models-note')).toContainText('descargado', { timeout: 5000 })
+  await page.getByTestId('settings-back').click()
 
   await page.getByTestId('pron-target').fill('think')
   await page.getByTestId('pron-record').click()
@@ -228,8 +244,10 @@ test('en veredicto de fallo se ofrece escuchar el modelo y la propia toma', asyn
   await expect(page.getByTestId('pron-speak-own')).toHaveText('Escuchar cómo lo dijiste', { timeout: 5000 })
   await expect(page.getByTestId('pron-error')).toHaveCount(0)
 })
+
 test('la configuración de voz y ritmo se ve, cambia y persiste', async ({ page }) => {
   await page.goto('/')
+  await openSettings(page)
 
   // El panel pregunta al backend por las voces del sistema
   const voice = page.getByTestId('settings-voice')
@@ -245,10 +263,49 @@ test('la configuración de voz y ritmo se ve, cambia y persiste', async ({ page 
   await expect(page.getByTestId('settings-rate-value')).toHaveText('155 ppm')
 
   const stored = await page.evaluate(() => localStorage.getItem('ingles-teacher.settings'))
-  expect(JSON.parse(stored ?? '{}')).toEqual({ voice: 'Alex', rate: 155 })
+  expect(JSON.parse(stored ?? '{}')).toEqual({ voice: 'Alex', rate: 155, inputDevice: null })
 
   // Tras recargar, la configuración sigue ahí
   await page.reload()
+  await openSettings(page)
   await expect(page.getByTestId('settings-voice')).toHaveValue('Alex')
   await expect(page.getByTestId('settings-rate-value')).toHaveText('155 ppm')
+})
+
+test('la configuración se abre desde el encabezado, es una vista aparte y vuelve', async ({ page }) => {
+  await page.goto('/')
+
+  // En la página principal no viven las tarjetas de configuración
+  await expect(page.getByTestId('settings-page')).toHaveCount(0)
+  await expect(page.getByTestId('model-tiny')).toHaveCount(0)
+
+  await openSettings(page)
+  // Las tres secciones: audio (micrófono), voz y modelos
+  await expect(page.getByTestId('settings-mic')).toBeVisible()
+  await expect(page.getByTestId('settings-voice')).toBeVisible()
+  await expect(page.getByTestId('model-tiny')).toBeVisible()
+
+  await page.getByTestId('settings-back').click()
+  await expect(page.getByTestId('settings-page')).toHaveCount(0)
+  await expect(page.getByTestId('mic-toggle')).toBeVisible()
+})
+
+test('el micrófono elegido en configuración se lista y persiste', async ({ page }) => {
+  await page.goto('/')
+  await openSettings(page)
+
+  const mic = page.getByTestId('settings-mic')
+  await expect(mic).toBeVisible()
+  // Predeterminado + 2 del mock
+  await expect(mic.locator('option')).toHaveCount(3)
+  await expect(mic).toHaveValue('')
+
+  await mic.selectOption('External Mic')
+  const stored = await page.evaluate(() => localStorage.getItem('ingles-teacher.settings'))
+  expect(JSON.parse(stored ?? '{}')).toEqual({ voice: null, rate: 150, inputDevice: 'External Mic' })
+
+  // La elección sobrevive a un recargar
+  await page.reload()
+  await openSettings(page)
+  await expect(page.getByTestId('settings-mic')).toHaveValue('External Mic')
 })

@@ -202,13 +202,17 @@ impl Recorder {
     ///
     /// `buffer` es donde se va guardando el audio (en memoria) para transcribirlo
     /// cuando el usuario pare de hablar.
-    pub fn start(app: AppHandle, buffer: Arc<Mutex<Vec<f32>>>) -> Result<Self, String> {
+    ///
+    /// `device` es el nombre del dispositivo elegido en la configuración; si
+    /// viene ausente (o ya no existe) se usa el default del sistema.
+    pub fn start(app: AppHandle, buffer: Arc<Mutex<Vec<f32>>>, device: Option<&str>) -> Result<Self, String> {
         let (status_tx, status_rx) = mpsc::channel::<Result<RecordingState, String>>();
         let stop = Arc::new(AtomicBool::new(false));
 
+        let device_name = device.map(str::to_string);
         let handle = {
             let stop = Arc::clone(&stop);
-            std::thread::spawn(move || run(app, stop, status_tx, buffer))
+            std::thread::spawn(move || run(app, stop, status_tx, buffer, device_name))
         };
 
         let state = match status_rx.recv_timeout(START_TIMEOUT) {
@@ -244,12 +248,52 @@ impl Recorder {
     }
 }
 
+/// Un dispositivo de entrada de audio, para la selección en Configuración.
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+pub struct InputDeviceInfo {
+    pub name: String,
+    pub is_default: bool,
+}
+
+/// Lista los micrófonos disponibles (nombres únicos, el default primero).
+/// Lo consume la sección de Configuración para que la persona elija con
+/// qué micrófono practicar.
+pub fn list_input_devices() -> Result<Vec<InputDeviceInfo>, String> {
+    let host = cpal::default_host();
+    let default_name = host.default_input_device().and_then(|d| d.name().ok());
+
+    let devices = host
+        .input_devices()
+        .map_err(|e| format!("No se pudieron listar los micrófonos: {e}"))?;
+
+    let mut seen = std::collections::HashSet::new();
+    let mut infos: Vec<InputDeviceInfo> = Vec::new();
+    for device in devices {
+        let name = match device.name() {
+            Ok(name) => name,
+            Err(_) => continue, // dispositivo sin nombre legible: no se puede ofrecer
+        };
+        if !seen.insert(name.clone()) {
+            continue; // dos entradas con el mismo nombre: basta con una
+        }
+        infos.push(InputDeviceInfo {
+            is_default: default_name.as_deref() == Some(name.as_str()),
+            name,
+        });
+    }
+
+    // El default primero para que la opción recomendada encabece la lista
+    infos.sort_by(|a, b| b.is_default.cmp(&a.is_default));
+    Ok(infos)
+}
+
 /// Todo el ciclo de vida de la captura, en su propio hilo.
 fn run(
     app: AppHandle,
     stop: Arc<AtomicBool>,
     status: Sender<Result<RecordingState, String>>,
     buffer: Arc<Mutex<Vec<f32>>>,
+    requested: Option<String>,
 ) {
     // Cada grabacion empieza de cero
     if let Ok(mut samples) = buffer.lock() {
@@ -257,7 +301,16 @@ fn run(
     }
 
     let host = cpal::default_host();
-    let device = match host.default_input_device() {
+    // Dispositivo elegido en la configuración (por nombre); si ya no existe
+    // o no se pidió ninguno, se usa el default del sistema
+    let device = match requested
+        .and_then(|want| {
+            host.input_devices()
+                .ok()?
+                .find(|d| d.name().ok().as_deref() == Some(want.as_str()))
+        })
+        .or_else(|| host.default_input_device())
+    {
         Some(device) => device,
         None => {
             let _ = status.send(Err("No hay ningún dispositivo de entrada de audio".to_string()));

@@ -52,6 +52,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             commands::health,
             commands::start_listening,
+            commands::list_input_devices,
             commands::stop_listening,
             commands::audio_state,
             commands::recorded_seconds,

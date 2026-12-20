@@ -175,9 +175,20 @@ export async function health(): Promise<Health> {
   return invoke<Health>('health')
 }
 
-/** Empieza a escuchar el micrófono. */
-export async function startListening(): Promise<RecordingState> {
-  return invoke<RecordingState>('start_listening')
+/** Un micrófono de entrada disponible (lo lista la sección Configuración). */
+export interface InputDeviceInfo {
+  name: string
+  is_default: boolean
+}
+
+/** Empieza a escuchar el micrófono (en el dispositivo elegido, o el default). */
+export async function startListening(device?: string | null): Promise<RecordingState> {
+  return invoke<RecordingState>('start_listening', { device: device ?? null })
+}
+
+/** Los micrófonos disponibles en el sistema. */
+export async function listInputDevices(): Promise<InputDeviceInfo[]> {
+  return invoke<InputDeviceInfo[]>('list_input_devices')
 }
 
 /** Detiene la escucha y libera el micrófono. */

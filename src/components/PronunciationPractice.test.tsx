@@ -128,7 +128,7 @@ describe('PronunciationPractice', () => {
     render(<PronunciationPractice />)
 
     await userEvent.click(screen.getByTestId('pron-record'))
-    await waitFor(() => expect(mockInvoke).toHaveBeenCalledWith('start_listening'))
+    await waitFor(() => expect(mockInvoke).toHaveBeenCalledWith('start_listening', { device: null }))
     expect(screen.getByTestId('pron-record')).toHaveTextContent('Detener')
 
     await userEvent.click(screen.getByTestId('pron-record'))

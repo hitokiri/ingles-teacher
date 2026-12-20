@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { invoke } from '@tauri-apps/api/core'
 import App from './App'
 import { MODULES } from './lib/modules'
@@ -18,6 +19,7 @@ describe('App', () => {
       }
       if (cmd === 'list_models') return []
       if (cmd === 'list_tts_voices') return []
+      if (cmd === 'list_input_devices') return [{ name: 'MacBook Pro Microphone', is_default: true }]
       if (cmd === 'audio_state') return { recording: false, level: 0 }
       return undefined
     })
@@ -29,5 +31,30 @@ describe('App', () => {
     for (const m of MODULES) {
       expect(screen.getByTestId(`module-${m.id}`)).toBeInTheDocument()
     }
+  })
+
+  it('la configuración es una vista aparte que se abre y se cierra', async () => {
+    vi.mocked(invoke).mockImplementation(async (cmd: string) => {
+      if (cmd === 'health') {
+        return { ok: true, version: '0.1.0', os: 'macos', arch: 'aarch64', audio: { stt: false, tts: false } }
+      }
+      if (cmd === 'list_models') return []
+      if (cmd === 'list_tts_voices') return []
+      if (cmd === 'list_input_devices') return []
+      if (cmd === 'audio_state') return { recording: false, level: 0 }
+      return undefined
+    })
+
+    render(<App />)
+
+    // En la página principal no están las tarjetas de configuración
+    expect(screen.queryByTestId('settings-page')).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByTestId('open-settings'))
+    expect(screen.getByTestId('settings-page')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByTestId('settings-back'))
+    expect(screen.queryByTestId('settings-page')).not.toBeInTheDocument()
+    expect(screen.getByTestId('mic-toggle')).toBeInTheDocument()
   })
 })

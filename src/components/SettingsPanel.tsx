@@ -29,8 +29,8 @@ export default function SettingsPanel() {
   }
 
   return (
-    <section className="settings" aria-labelledby="configuracion-titulo">
-      <h2 id="configuracion-titulo">Configuración</h2>
+    <section className="settings" aria-labelledby="voz-titulo">
+      <h2 id="voz-titulo">Voz de referencia</h2>
       <p className="hint">
         Cómo suena el audio de referencia («Escuchar cómo se dice»). Se guarda solo en esta computadora.
       </p>

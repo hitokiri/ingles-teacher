@@ -106,7 +106,7 @@ export default function PronunciationPractice() {
         setResult(null)
         setProsody(null)
         setTurnNote(null)
-        await startListening()
+        await startListening(loadSettings().inputDevice)
         recordingRef.current = true
         setRecording(true)
       }

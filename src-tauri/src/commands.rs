@@ -45,8 +45,15 @@ pub fn health() -> Health {
 }
 
 /// Empieza a escuchar el micrófono. Emite `recording-state` y `audio-level`.
+///
+/// `device` es el nombre del micrófono elegido en la configuración; sin él
+/// (o si ya no existe) se usa el dispositivo default del sistema.
 #[tauri::command]
-pub fn start_listening(app: AppHandle, state: State<'_, AudioState>) -> Result<RecordingState, String> {
+pub fn start_listening(
+    app: AppHandle,
+    state: State<'_, AudioState>,
+    device: Option<String>,
+) -> Result<RecordingState, String> {
     let mut guard = state
         .recorder
         .lock()
@@ -55,12 +62,21 @@ pub fn start_listening(app: AppHandle, state: State<'_, AudioState>) -> Result<R
         return Err("Ya se está escuchando".to_string())
     }
 
-    let recorder = Recorder::start(app.clone(), Arc::clone(&state.buffer))?;
+    let recorder = Recorder::start(app.clone(), Arc::clone(&state.buffer), device.as_deref())?;
     let info = recorder.state();
     *guard = Some(recorder);
 
     let _ = app.emit(STATE_EVENT, &info);
     Ok(info)
+}
+
+/// Los micrófonos disponibles para practicar (sección Configuración).
+#[tauri::command]
+pub async fn list_input_devices() -> Result<Vec<crate::audio::capture::InputDeviceInfo>, String> {
+    // Enumerar dispositivos toca al host de audio: fuera del hilo principal
+    tauri::async_runtime::spawn_blocking(crate::audio::capture::list_input_devices)
+        .await
+        .map_err(|e| format!("No se pudieron listar los micrófonos: {e}"))?
 }
 
 /// Detiene la escucha y libera el micrófono. El audio se queda en memoria.

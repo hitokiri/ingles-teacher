@@ -28,7 +28,7 @@ describe('MicTest', () => {
     await userEvent.click(screen.getByTestId('mic-toggle'))
 
     await waitFor(() => expect(screen.getByTestId('mic-info')).toHaveTextContent('Micrófono · 48000 Hz · 1 canal(es)'))
-    expect(mockInvoke).toHaveBeenCalledWith('start_listening')
+    expect(mockInvoke).toHaveBeenCalledWith('start_listening', { device: null })
     expect(screen.getByTestId('mic-toggle')).toHaveTextContent('Detener')
   })
 
