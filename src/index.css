@@ -186,7 +186,8 @@ h3 {
 
 .mic-test,
 .models,
-.pronunciation {
+.pronunciation,
+.settings {
   margin-bottom: 1.5rem;
   padding: 1.25rem 1.5rem;
   border: 1px solid var(--line);
@@ -197,7 +198,8 @@ h3 {
 
 .mic-test h2,
 .models h2,
-.pronunciation h2 {
+.pronunciation h2,
+.settings h2 {
   margin: 0 0 0.35rem;
   font-size: 1.25rem;
   font-weight: 650;
@@ -584,6 +586,47 @@ h3 {
   flex-wrap: wrap;
   gap: 0.5rem;
   margin-top: 0.75rem;
+}
+
+/* --- Configuración --- */
+
+.settings-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+}
+
+.settings-field {
+  display: grid;
+  gap: 0.35rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.settings-field select,
+.settings-field input[type='range'] {
+  width: 100%;
+}
+
+.settings-field select {
+  padding: 0.55rem 0.85rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  transition: border-color 120ms ease;
+}
+
+.settings-field select:hover {
+  border-color: var(--accent);
+}
+
+/* El deslizador hereda el acento terracota del sistema de diseño */
+.settings-field input[type='range'] {
+  accent-color: var(--accent);
+  height: 1.5rem;
 }
 
 /* --- Prosodia (Fase 2): contorno de entonación y ritmo --- */

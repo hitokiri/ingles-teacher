@@ -225,6 +225,10 @@ const mockInvoke = (cmd, args) => {
       // La síntesis real habla en voz alta; en e2e solo se verifica el contrato
       return Promise.resolve(undefined)
 
+    case 'list_tts_voices':
+      // Voces inglesas típicas de macOS, como las devolvería el backend
+      return Promise.resolve(['Samantha', 'Alex', 'Daniel', 'Ava'])
+
     case 'get_last_recording': {
       // WAV PCM16 de 0.1 s de silencio a 16 kHz, como entregaría el backend
       const rate = 16000

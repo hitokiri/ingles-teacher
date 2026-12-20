@@ -18,6 +18,7 @@ import {
   type TurnComplete,
   type Verdict,
 } from '../lib/tauri'
+import { loadSettings } from '../lib/settings'
 
 /** Textos por veredicto (umbrales y acciones de PLAN §5.4). */
 const VERDICT_UI: Record<Verdict, { label: string; action: string }> = {
@@ -264,7 +265,10 @@ function PronunciationResult({
   async function speakModel() {
     setSpeaking(true)
     try {
-      await speakReference(result.target)
+      // La configuración de voz/ritmo se lee al pulsar: si se cambió en
+      // otra pestaña de la app, se respeta sin recargar nada
+      const { voice, rate } = loadSettings()
+      await speakReference(result.target, voice, rate)
     } catch (e) {
       onError(e instanceof Error ? e.message : String(e))
     } finally {

@@ -64,6 +64,7 @@ fn main() {
             commands::score_pronunciation,
             commands::analyze_prosody,
             commands::speak_reference,
+            commands::list_tts_voices,
             commands::get_last_recording,
         ])
         .build(tauri::generate_context!())

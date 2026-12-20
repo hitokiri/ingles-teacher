@@ -217,12 +217,37 @@ describe('PronunciationPractice', () => {
     await waitFor(() => expect(screen.getByTestId('pron-score')).toBeInTheDocument())
 
     await userEvent.click(screen.getByTestId('pron-speak-model'))
-    await waitFor(() => expect(mockInvoke).toHaveBeenCalledWith('speak_reference', { text: 'think' }))
+    await waitFor(() =>
+      expect(mockInvoke).toHaveBeenCalledWith('speak_reference', { text: 'think', voice: null, rate: 150 }),
+    )
 
     await userEvent.click(screen.getByTestId('pron-speak-own'))
     await waitFor(() => expect(mockInvoke).toHaveBeenCalledWith('get_last_recording'))
     expect(create).toHaveBeenCalled()
     expect(screen.getByTestId('pron-speak-own')).toHaveTextContent('Detener la tuya')
+  })
+
+  it('la configuración de voz y ritmo viaja con la petición de habla', async () => {
+    localStorage.setItem('ingles-teacher.settings', JSON.stringify({ voice: 'Alex', rate: 170 }))
+    vi.mocked(invoke).mockImplementation(async (cmd: string) => {
+      if (cmd === 'start_listening') return estadoOk
+      if (cmd === 'recorded_seconds') return 1.4
+      if (cmd === 'transcribe_last') return { text: 'sink', segments: [] }
+      if (cmd === 'score_pronunciation') return { ...resultado, verdict: 'review' as const }
+      if (cmd === 'speak_reference') return undefined
+      return undefined
+    })
+    window.URL.createObjectURL = vi.fn(() => 'blob:toma')
+
+    render(<PronunciationPractice />)
+    await grabarToma()
+    await userEvent.click(screen.getByTestId('pron-practice'))
+    await waitFor(() => expect(screen.getByTestId('pron-score')).toBeInTheDocument())
+
+    await userEvent.click(screen.getByTestId('pron-speak-model'))
+    await waitFor(() =>
+      expect(mockInvoke).toHaveBeenCalledWith('speak_reference', { text: 'think', voice: 'Alex', rate: 170 }),
+    )
   })
 
   it('también con «Casi…» se ofrecen las escuchas: no está bien dicho todavía', async () => {

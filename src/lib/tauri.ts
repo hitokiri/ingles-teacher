@@ -236,8 +236,13 @@ export async function analyzeProsody(words?: number): Promise<ProsodyReport> {
 }
 
 /** Pronuncia la palabra modelo con la síntesis local del sistema (sin red). */
-export async function speakReference(text: string): Promise<void> {
-  return invoke<void>('speak_reference', { text })
+export async function speakReference(text: string, voice?: string | null, rate?: number): Promise<void> {
+  return invoke<void>('speak_reference', { text, voice: voice ?? null, rate: rate ?? null })
+}
+
+/** Las voces inglesas disponibles para el audio de referencia. */
+export async function listTtsVoices(): Promise<string[]> {
+  return invoke<string[]>('list_tts_voices')
 }
 
 /** La última grabación como WAV en base64 (solo memoria, para reproducirla). */

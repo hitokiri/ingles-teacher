@@ -209,15 +209,28 @@ pub async fn analyze_prosody(
 /// Pronuncia la palabra o frase modelo con la síntesis local del sistema.
 /// Sin red y sin disco: la voz la genera la máquina (docs/SEGURIDAD.md).
 /// Bloquea hasta terminar de hablar, por eso corre fuera del hilo principal.
+/// `voice` y `rate` son opcionales: si faltan se usa la preferida del
+/// sistema y el ritmo por defecto; si vienen, se validan contra lo que
+/// el sistema tiene instalado.
 #[tauri::command]
-pub async fn speak_reference(text: String) -> Result<(), String> {
+pub async fn speak_reference(text: String, voice: Option<String>, rate: Option<i32>) -> Result<(), String> {
     let clean = tts::sanitize(&text);
     if clean.is_empty() {
         return Err("No hay texto que pronunciar".to_string())
     }
-    tauri::async_runtime::spawn_blocking(move || tts::speak(&clean))
+    tauri::async_runtime::spawn_blocking(move || tts::speak(&clean, voice.as_deref(), rate))
         .await
         .map_err(|e| format!("No se pudo pronunciar: {e}"))?
+}
+
+/// Las voces inglesas que la síntesis local puede usar (para la sección
+/// de configuración). En plataformas sin síntesis local devuelve un error
+/// claro en vez de una lista vacía que parezca un fallo raro.
+#[tauri::command]
+pub async fn list_tts_voices() -> Result<Vec<String>, String> {
+    tauri::async_runtime::spawn_blocking(tts::voices)
+        .await
+        .map_err(|e| format!("No se pudieron listar las voces: {e}"))?
 }
 
 /// La última grabación como WAV en base64, para que la interfaz la reproduzca

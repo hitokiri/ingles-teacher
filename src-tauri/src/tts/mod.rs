@@ -16,9 +16,13 @@ use std::sync::OnceLock;
 /// Voces inglesas preferidas, en orden (las de mejor calidad conocida en macOS).
 const PREFERRED_VOICES: [&str; 4] = ["Samantha", "Alex", "Daniel", "Ava"];
 
-/// Palabras por minuto de habla: un punto más lento que el default, porque
-/// quien practica necesita separar los fonemas.
-const RATE: i32 = 150;
+/// Palabras por minuto de habla por defecto: un punto más lento que el
+/// default del sistema, porque quien practica necesita separar los fonemas.
+pub const DEFAULT_RATE: i32 = 150;
+/// Límites del ritmo que se aceptan de la configuración (lo que `say`
+/// tolera sin deformar la voz).
+pub const MIN_RATE: i32 = 100;
+pub const MAX_RATE: i32 = 250;
 
 /// Limita el texto a lo que una palabra o frase de práctica necesita y a
 /// caracteres que `say` no interpreta como sintaxis propia. Los saltos de
@@ -71,6 +75,29 @@ fn english_voices() -> Result<Vec<String>, String> {
         .clone()
 }
 
+/// Voces inglesas disponibles en el sistema, cacheadas.
+pub fn voices() -> Result<Vec<String>, String> {
+    english_voices()
+}
+
+/// Resuelve la configuración de habla contra lo que el sistema tiene:
+/// la voz pedida debe existir en la lista del sistema (nunca se pasa un
+/// nombre libre a `say`) y el ritmo se limita a un rango sensato.
+pub fn resolve(voice: Option<&str>, rate: Option<i32>, available: &[String]) -> Result<(String, i32), String> {
+    let resolved = match voice.map(str::trim).filter(|v| !v.is_empty()) {
+        Some(pedida) => {
+            if available.iter().any(|v| v == pedida) {
+                pedida.to_string()
+            } else {
+                return Err(format!("La voz «{pedida}» no está instalada en el sistema"));
+            }
+        }
+        None => pick_voice(available)?,
+    };
+    let rate = rate.unwrap_or(DEFAULT_RATE).clamp(MIN_RATE, MAX_RATE);
+    Ok((resolved, rate))
+}
+
 /// Elige la voz con la que se hablará: la preferida disponible o la primera
 /// inglesa del sistema.
 fn pick_voice(voices: &[String]) -> Result<String, String> {
@@ -87,22 +114,26 @@ fn pick_voice(voices: &[String]) -> Result<String, String> {
 
 /// Habla `text` en voz alta con la síntesis local. Bloquea hasta terminar de
 /// hablar (el comando lo corre fuera del hilo principal).
-pub fn speak(text: &str) -> Result<(), String> {
+///
+/// `voice` y `rate` vienen de la configuración de la interfaz; si van
+/// ausentes o inválidos se usa la voz preferida y el ritmo por defecto
+/// (ver `resolve`).
+pub fn speak(text: &str, voice: Option<&str>, rate: Option<i32>) -> Result<(), String> {
     #[cfg(target_os = "macos")]
     {
         let clean = sanitize(text);
         if clean.is_empty() {
             return Err("No hay texto que pronunciar".to_string());
         }
-        let voices = english_voices()?;
-        let voice = pick_voice(&voices)?;
+        let available = english_voices()?;
+        let (voice, rate) = resolve(voice, rate, &available)?;
         // Un guion inicial se interpretaría como opción de `say`
         let text = if clean.starts_with('-') { format!(" {clean}") } else { clean };
         let status = Command::new("/usr/bin/say")
             .arg("-v")
             .arg(&voice)
             .arg("-r")
-            .arg(RATE.to_string())
+            .arg(rate.to_string())
             .arg(&text)
             .status()
             .map_err(|e| format!("No se pudo hablar: {e}"))?;
@@ -114,7 +145,7 @@ pub fn speak(text: &str) -> Result<(), String> {
     }
     #[cfg(not(target_os = "macos"))]
     {
-        let _ = text;
+        let _ = (text, voice, rate);
         Err("El audio de referencia llegará a esta plataforma con TTS local empacado (sherpa-onnx)".to_string())
     }
 }
@@ -148,5 +179,38 @@ mod tests {
     fn sin_ninguna_voz_es_un_error_claro() {
         let error = pick_voice(&[]).unwrap_err();
         assert!(error.contains("voz inglesa"));
+    }
+
+    #[test]
+    fn resolve_usa_la_voz_pedida_si_existe() {
+        let available = vec!["Samantha".to_string(), "Alex".to_string()];
+        let (voice, rate) = resolve(Some("Alex"), Some(160), &available).unwrap();
+        assert_eq!(voice, "Alex");
+        assert_eq!(rate, 160);
+    }
+
+    #[test]
+    fn resolve_rechaza_voces_que_no_estan_en_el_sistema() {
+        let available = vec!["Samantha".to_string()];
+        let error = resolve(Some("Malvoca; rm -rf"), None, &available).unwrap_err();
+        assert!(error.contains("no está instalada"));
+    }
+
+    #[test]
+    fn resolve_sin_voz_usa_la_preferida() {
+        let available = vec!["Karen".to_string(), "Samantha".to_string()];
+        let (voice, _) = resolve(None, None, &available).unwrap();
+        assert_eq!(voice, "Samantha");
+        // Una voz vacía o de espacios también cae en la preferida
+        let (voice2, _) = resolve(Some("   "), None, &available).unwrap();
+        assert_eq!(voice2, "Samantha");
+    }
+
+    #[test]
+    fn resolve_acota_el_ritmo_a_un_rango_sensato() {
+        let available = vec!["Samantha".to_string()];
+        assert_eq!(resolve(None, Some(10), &available).unwrap().1, MIN_RATE);
+        assert_eq!(resolve(None, Some(999), &available).unwrap().1, MAX_RATE);
+        assert_eq!(resolve(None, None, &available).unwrap().1, DEFAULT_RATE);
     }
 }

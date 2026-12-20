@@ -228,3 +228,27 @@ test('en veredicto de fallo se ofrece escuchar el modelo y la propia toma', asyn
   await expect(page.getByTestId('pron-speak-own')).toHaveText('Escuchar cómo lo dijiste', { timeout: 5000 })
   await expect(page.getByTestId('pron-error')).toHaveCount(0)
 })
+test('la configuración de voz y ritmo se ve, cambia y persiste', async ({ page }) => {
+  await page.goto('/')
+
+  // El panel pregunta al backend por las voces del sistema
+  const voice = page.getByTestId('settings-voice')
+  await expect(voice).toBeVisible()
+  await expect(voice.locator('option')).toHaveCount(5) // automática + 4 del mock
+  await expect(voice).toHaveValue('')
+
+  // Elegir voz y subir el ritmo: se guarda al instante
+  await voice.selectOption('Alex')
+  const slider = page.getByTestId('settings-rate')
+  await slider.focus()
+  await slider.press('ArrowRight')
+  await expect(page.getByTestId('settings-rate-value')).toHaveText('155 ppm')
+
+  const stored = await page.evaluate(() => localStorage.getItem('ingles-teacher.settings'))
+  expect(JSON.parse(stored ?? '{}')).toEqual({ voice: 'Alex', rate: 155 })
+
+  // Tras recargar, la configuración sigue ahí
+  await page.reload()
+  await expect(page.getByTestId('settings-voice')).toHaveValue('Alex')
+  await expect(page.getByTestId('settings-rate-value')).toHaveText('155 ppm')
+})
