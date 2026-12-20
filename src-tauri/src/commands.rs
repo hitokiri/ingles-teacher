@@ -62,8 +62,16 @@ pub fn start_listening(app: AppHandle, state: State<'_, AudioState>) -> Result<R
 }
 
 /// Detiene la escucha y libera el micrófono. El audio se queda en memoria.
+///
+/// Async a propósito: `Recorder::stop` hace join del hilo de captura, y ese
+/// hilo emite eventos al webview — en macOS entregar a WKWebView necesita el
+/// hilo principal. Si el join corriera en el hilo principal (como hacen los
+/// comandos sync), los dos hilos se esperarían entre sí y la promesa de
+/// `stop_listening` nunca resolvería: la interfaz se quedaría con todos los
+/// botones "cargando". El join va a spawn_blocking y el hilo principal queda
+/// libre para entregar los eventos.
 #[tauri::command]
-pub fn stop_listening(app: AppHandle, state: State<'_, AudioState>) -> Result<(), String> {
+pub async fn stop_listening(app: AppHandle, state: State<'_, AudioState>) -> Result<(), String> {
     let recorder = state
         .recorder
         .lock()
@@ -72,7 +80,11 @@ pub fn stop_listening(app: AppHandle, state: State<'_, AudioState>) -> Result<()
 
     match recorder {
         Some(recorder) => {
-            recorder.stop();
+            let started = std::time::Instant::now();
+            tauri::async_runtime::spawn_blocking(move || recorder.stop())
+                .await
+                .map_err(|e| format!("No se pudo detener la escucha: {e}"))?;
+            log::info!("Escucha detenida y micrófono liberado en {} ms", started.elapsed().as_millis());
             let _ = app.emit(STATE_EVENT, &RecordingState::stopped());
             Ok(())
         }

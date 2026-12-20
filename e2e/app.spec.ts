@@ -174,8 +174,10 @@ test('la práctica de pronunciación no puntúa sin palabra ni audio', async ({ 
   await page.getByTestId('pron-target').fill('think')
   // Con palabra pero sin grabación todavía, sigue deshabilitado
   await expect(practice).toBeDisabled()
-  // La prosodia tampoco tiene sobre qué analizar sin toma
+  // Sin toma grabada tampoco hay prosodia que analizar
   await expect(page.getByTestId('prosody-run')).toBeDisabled()
+  // Y el estado de grabación se ve: nunca un botón candado sin explicación
+  await expect(page.getByTestId('pron-recording-state')).toHaveText('Sin grabación todavía')
 })
 
 test('la prosodia de la toma muestra contorno, métricas y notas', async ({ page }) => {

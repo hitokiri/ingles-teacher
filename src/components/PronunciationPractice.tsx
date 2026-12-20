@@ -146,6 +146,14 @@ export default function PronunciationPractice() {
   const percent = Math.round(level * 100)
   const canPractice = !busy && !recording && target.trim().length > 0 && seconds > 0
   const canAnalyze = !busy && !recording && seconds > 0
+  // El botón deshabilitado explica por qué (nunca un candado mudo)
+  const practiceTitle =
+    target.trim().length === 0
+      ? 'Escribe una palabra objetivo para poder puntuar'
+      : seconds === 0
+        ? 'Graba algo primero'
+        : undefined
+  const prosodyTitle = seconds === 0 ? 'Graba algo primero' : undefined
 
   return (
     <section className="pronunciation" aria-labelledby="pron-titulo">
@@ -175,6 +183,7 @@ export default function PronunciationPractice() {
           className="btn-secondary"
           onClick={practice}
           disabled={!canPractice}
+          title={practiceTitle}
           data-testid="pron-practice"
         >
           Transcribir y puntuar
@@ -184,11 +193,16 @@ export default function PronunciationPractice() {
           className="btn-secondary"
           onClick={analyze}
           disabled={!canAnalyze}
+          title={prosodyTitle}
           data-testid="prosody-run"
         >
           Analizar prosodia
         </button>
       </div>
+
+      <p className="hint" data-testid="pron-recording-state">
+        {recording ? 'Grabando…' : seconds > 0 ? `Grabado: ${seconds.toFixed(1)} s` : 'Sin grabación todavía'}
+      </p>
 
       <div className="meter" aria-hidden="true">
         <div className="meter-fill" style={{ width: `${percent}%` }} data-testid="pron-level" />
