@@ -1,10 +1,14 @@
 # Plan del proyecto — "ingles-teacher" (repo `ingles-teacher`)
 
 > Nombre de producto: **ingles-teacher** (título de trabajo; el repo es `hitokiri/ingles-teacher`).
-> Estado: en desarrollo. Fecha: 2026-12-19.
+> Estado: en desarrollo. Fecha: 2026-12-20.
 >
-> **Progreso:** scaffold completo (Tauri + React + pruebas) y captura de micrófono con `cpal`
-> funcionando (Fase 0, parcial). La seguridad está documentada en [`docs/SEGURIDAD.md`](SEGURIDAD.md).
+> **Progreso:** Fase 0 completa (captura `cpal`, VAD de energía, STT whisper-rs con
+> descarga de modelos), Fase 1 entregada (scoring de pronunciación con CMU + confusiones
+> es→en), primer incremento de F2 entregado (prosodia por DSP). La alineación forzada
+> ONNX quedó decidida con medidas en mano en [`docs/FASE2.md`](FASE2.md) y es el
+> siguiente paso. La seguridad está documentada en [`docs/SEGURIDAD.md`](SEGURIDAD.md)
+> y el sistema visual en [`DESIGN.md`](../DESIGN.md).
 
 ---
 
@@ -31,8 +35,8 @@ Principios de diseño:
 | Stack | **Tauri v2 + React 19 + TypeScript + Vite** (mismo patrón que `matematicas-teacher`) |
 | Testing | Vitest (unidad) + Playwright (e2e), reutilizando el `tauri-mock` existente |
 | LLM | **Local** con `llama-cpp-2` (como ya está en `matematicas-teacher`) |
-| Voz (TTS) | **sherpa-onnx** (Piper/Kokoro), ya probado en el otro proyecto |
-| Voz (STT) | **Local/offline**: sherpa-onnx streaming ASR y/o whisper.cpp (`whisper-rs`) |
+| Voz (TTS) | **sherpa-onnx** (Piper/Kokoro) para empaquetar; en macOS ya funciona con la síntesis local del sistema (`tts/`, 2026-12-20) |
+| Voz (STT) | **whisper.cpp** vía `whisper-rs` entregado (Metal); sherpa-onnx streaming queda para el modo conversación |
 | Pronunciación | **Por fases**: F1 = transcripción + coincidencia fonética; F2 = alineación forzada |
 | Plataforma | macOS primero (Apple Silicon, Metal), empaquetado multiplataforma después |
 | API key | `OPENAI_API_KEY` **solo** desde variable de entorno, nunca en el repo (modo nube opcional) |
@@ -365,30 +369,33 @@ Diseño: cada juego emite eventos al módulo `progress` (aciertos, errores, tiem
 
 ## 11. Roadmap
 
-### Fase 0 — Spike de audio (1–2 semanas)  ← **empezar aquí**
-- Captura `cpal` + permisos macOS + VAD.
-- Prototipo sherpa-onnx streaming EN; prototipo `whisper-rs` batch.
-- Benchmark WER/latencia/RAM con 10 frases propias.
-- **Entregable:** demo "hablo y veo el texto", más un `docs/AUDIO.md` con la decisión final.
+### Fase 0 — Spike de audio  ✅ **completada** (2026-12-19/20)
+- Captura `cpal` + permisos macOS + VAD de energía (silencio ≥ 700 ms, mín 200 ms de voz, máx 20 s) con evento `turn-complete`.
+- STT batch con `whisper-rs` (Metal en Apple Silicon); modelos descargables desde la app con SHA-256.
+- Decisión: whisper-rs para calificación; el streaming sherpa-onnx queda para el modo conversación.
+- **Entregado:** «grabar → transcribir» de punta a punta, validado en hardware real (Apple M4 Pro).
+- Pendiente del criterio original: benchmark WER con 10 frases en `docs/AUDIO.md` (el spike validó de punta a punta; el benchmark formal quedó pendiente).
 
-### Fase 1 — Pronunciación F1 + conversación básica (2–4 semanas)
-- STT batch para grading + lexicon CMU/espeak + distancia fonética + score.
-- Corpus de test sintético (§5.7) con CI.
-- Pantalla "pronunciación": palabra objetivo → escucho → score → consejo → repetir.
-- Conversación half-duplex: TTS del compañero + STT + LLM local con prompt de compañero.
-- **Entregable:** sesión completa de 5 min hablando con la app, con corrección y score.
+### Fase 1 — Pronunciación F1 + conversación básica  🔶 **parcial**
+- [x] STT batch para grading + lexicon CMU incrustado + distancia fonética ponderada con backtrace + score 0–100.
+- [x] Matriz de confusiones es→en con consejos de articulación en español (IPA).
+- [x] Pantalla "pronunciación": palabra objetivo → grabar → score → veredicto → consejo → repetir (+ escuchas modelo/propia voz desde 2026-12-20).
+- [x] Corpus de test del scorer con señales y datos sintéticos (64 pruebas Rust).
+- [ ] Conversación half-duplex: TTS del compañero + STT + LLM local con prompt de compañero.
+- **Entregable pendiente:** sesión completa de 5 min hablando con la app, con corrección y score.
 
-### Fase 2 — Vocabulario, diccionario y SRS (2–3 semanas)
+### Fase 2 — Vocabulario, diccionario y SRS
 - SQLite FTS5 + importación de diccionarios + búsqueda.
 - FSRS + tarjetas automáticas desde conversación.
 - Pantalla de repaso diario.
 
-### Fase 3 — Juegos (2–3 semanas)
+### Fase 3 — Juegos
 - Matching, anagramas, armar diálogos, oído activo.
 - Integración con `progress` y SRS.
 
-### Fase 4 — Pronunciación F2 + progreso (2–4 semanas)
-- Alineación forzada + GOP; entonación/ritmo.
+### Fase 4 — Pronunciación F2 + progreso  🔶 **en marcha**
+- [x] Entonación/ritmo por DSP puro (`prosody/`, 2026-12-19): F0, contorno, % de voz, ppm.
+- [ ] Alineación forzada + GOP vía ONNX (decidido en `docs/FASE2.md`, pendiente).
 - Panel de progreso: fonemas difíciles, vocabulario retenido, historial.
 
 ### Fase 5 — Pulido y empaquetado (1–2 semanas)
@@ -423,9 +430,10 @@ Diseño: cada juego emite eventos al módulo `progress` (aciertos, errores, tiem
 
 ## 14. Próximos pasos inmediatos
 
-1. Inicializar el repo (primer commit con `README.md`, `.gitignore`, este plan).
-2. Scaffold Tauri v2 + React 19 + TS + Vite + Vitest + Playwright (clonando la estructura de
-   `matematicas-teacher`, incluidos el `tauri-mock` y el config de a11y).
-3. Escribir `docs/AUDIO.md` con el spike de la Fase 0 y ejecutar el benchmark.
-4. Primer comando Tauri: `start_listening` / `stop_listening` + evento `partial_transcript`.
-5. Primer test e2e: `audio.spec.ts` (mock de STT) siguiendo el patrón de `e2e/voice.spec.ts`.
+(Actualizado 2026-12-20; el historial del scaffold quedó en git.)
+
+1. **Export ONNX de la alineación forzada** (dev, offline): wav2vec2 MMS-FA(en) → ONNX, según `docs/FASE2.md`.
+2. Módulo `src-tauri/src/align/`: segmentación CTC + Viterbi sobre el inventario CMU; tiempos y posterior por fonema.
+3. GOP casero desde los posteriors (esperado vs segundo lugar) e integración en `score_pronunciation`.
+4. Modo conversación (M4): sherpa-onnx streaming + LLM local (llama.cpp) con corrección diferida.
+5. Corpus golden set (PLAN §5.7) para calibrar umbrales del scoring y del GOP.

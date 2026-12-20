@@ -1,7 +1,7 @@
 # Seguridad — ingles-teacher
 
 Revisión de seguridad del proyecto: dependencias, superficie de ataque y decisiones de privacidad.
-Última revisión: 2026-12-19 (scaffold + spike de captura de audio).
+Última revisión: 2026-12-20 (scoring, prosodia, TTS de referencia y playback de la toma).
 
 ---
 
@@ -9,10 +9,10 @@ Revisión de seguridad del proyecto: dependencias, superficie de ataque y decisi
 
 Se audian con `npm run security:audit`, que combina dos fuentes:
 
-| Origen | Qué revisa | Resultado (2026-12-19) |
+| Origen | Qué revisa | Resultado (2026-12-20) |
 |---|---|---|
 | `npm audit` | dependencias de JavaScript | 0 vulnerabilidades |
-| OSV (crates.io) | dependencias de Rust (`Cargo.lock`) | 436 paquetes, 0 vulnerabilidades |
+| OSV (crates.io) | dependencias de Rust (`Cargo.lock`) | 477 paquetes, 0 vulnerabilidades |
 
 El script sale con código 1 si encuentra algo, así se puede usar en CI.
 
@@ -22,11 +22,15 @@ El script sale con código 1 si encuentra algo, así se puede usar en CI.
 |---|---|---|
 | `tauri` 2.13 | ventana + comandos | bajo, muy usado; requiere mantener al día |
 | `cpal` 0.15 | captura de audio | bajo; solo acceso de lectura al micrófono |
+| `whisper-rs` | STT local (whisper.cpp con Metal) | bajo: inferencia local; los modelos los baja la app con SHA-256 |
+| `reqwest` | descarga de modelos | bajo: solo HTTPS hacia el catálogo de modelos |
+| `sha2` | verificación de las descargas | ninguno (cálculo puro) |
+| `base64` | la propia toma como WAV en base64 | ninguno (cálculo puro, solo memoria) |
 | `serde` / `serde_json` | serialización | bajo |
 | `tauri-plugin-store` | preferencias | bajo |
 | React / Vite / Playwright | frontend y pruebas | bajo |
 
-Cuando se integren **sherpa-onnx** (STT) y **llama.cpp** (LLM) hay que volver a auditar: son
+Cuando se integren **sherpa-onnx** (streaming/conversación) y **llama.cpp** (LLM) hay que volver a auditar: son
 dependencias nativas más grandes y con binarios precompilados.
 
 ---

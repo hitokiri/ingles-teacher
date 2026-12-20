@@ -1,19 +1,38 @@
+<p align="center">
+  <img src="src-tauri/icons/icon.png" alt="Icono de ingles-teacher" width="96" />
+</p>
+
 # ingles-teacher
 
 Compañero para **aprender y practicar inglés** que corre en tu computadora: pronunciación,
-conversación, vocabulario, diccionario y juegos. Todo funciona **sin internet**.
+conversación, vocabulario, diccionario y juegos. Todo funciona **sin internet**: el audio
+nunca sale de tu máquina y los modelos se descargan una sola vez, con verificación SHA-256.
 
 > Proyecto en desarrollo. El plan completo está en [`docs/PLAN.md`](docs/PLAN.md).
 
 ## Estado actual
 
-Scaffold inicial (Fase 0 del plan):
+Fase 0 completa, Fase 1 entregada y el primer incremento de Fase 2 (prosodia) en marcha.
+Validado en hardware real (Apple M4 Pro, macOS, micrófono integrado):
 
 - [x] Estructura Tauri v2 + React 19 + TypeScript + Vite
-- [x] Pruebas unitarias (Vitest) y e2e (Playwright) con mock del backend
-- [x] Comando `health` en el backend Rust
-- [x] Captura de micrófono con `cpal` + prueba de nivel en la interfaz (Fase 0)
-- [ ] VAD, motores de voz (STT/TTS) y transcripción en vivo
+- [x] Pruebas unitarias (Vitest, 34), e2e (Playwright, 17) y Rust (cargo test, 64) con mock del backend
+- [x] Captura de micrófono con `cpal` + medidor de nivel en la interfaz
+- [x] Fin de turno por VAD de energía (silencio ≥ 700 ms, voz mín 200 ms, máx 20 s) → evento `turn-complete`
+- [x] STT local con whisper.cpp (`whisper-rs`, Metal en Apple Silicon); modelos tiny/base/small
+      descargables desde la propia app con progreso y SHA-256 verificado
+- [x] Scoring de pronunciación (F1): diccionario CMU incrustado, distancia de edición
+      ponderada con backtrace, matriz de confusiones es→en, veredictos y consejos
+      de articulación en español (IPA, no ARPAbet)
+- [x] Prosodia (F2, DSP puro): F0 por autocorrelación, contorno (subiendo/bajando/plano),
+      % de voz y ritmo en ppm, con sparkline en la interfaz
+- [x] Audio de referencia: *Escuchar cómo se dice* (síntesis local del sistema, sin red)
+      y *Escuchar cómo lo dijiste* (la propia toma como WAV en memoria) en cualquier
+      veredicto que no sea «Correcto»
+- [x] Rediseño visual «cuaderno cálido» ([`DESIGN.md`](DESIGN.md))
+- [ ] Conversación con el compañero (M4), vocabulario + SRS, diccionario offline, juegos
+- [ ] Alineación forzada ONNX + GOP (el pendiente grande de F2; decisión y medidas en
+      [`docs/FASE2.md`](docs/FASE2.md))
 
 ## Requisitos
 
@@ -29,6 +48,10 @@ npm run tauri:dev    # app de escritorio con backend real
 npm run dev          # solo frontend (en el navegador el backend no responde)
 ```
 
+La primera vez, descarga un modelo de reconocimiento desde la propia app (la sección
+**Modelos**); sin modelo no se puede transcribir. El audio solo vive en memoria:
+nunca se escribe a disco ni se envía a ningún servicio ([`docs/SEGURIDAD.md`](docs/SEGURIDAD.md)).
+
 ## Pruebas
 
 ```bash
@@ -36,34 +59,40 @@ npm run test:run         # pruebas unitarias (Vitest)
 npm run typecheck        # TypeScript sin emitir
 npm run test:e2e         # pruebas e2e con el backend simulado
 npm run security:audit   # vulnerabilidades en dependencias JS y Rust
+cargo test --manifest-path src-tauri/Cargo.toml   # pruebas del backend Rust
 ```
-
-La seguridad del proyecto está documentada en [`docs/SEGURIDAD.md`](docs/SEGURIDAD.md).
 
 ## Estructura
 
 ```
 src/            frontend React
-  components/   componentes reutilizables
+  components/   componentes reutilizables (PronunciationPractice, ModelManager…)
   lib/          contratos con el backend (tauri.ts, audio.ts, modules.ts)
   pages/        pantallas
 e2e/            pruebas e2e + mock de Tauri
 src-tauri/      backend Rust (Tauri v2)
-  src/audio/    pipeline de audio (spike Fase 0)
-docs/           PLAN.md y documentos técnicos
+  src/audio/    captura cpal + VAD + encoder WAV
+  src/stt/      motor de reconocimiento (whisper-rs)
+  src/pronounce/ scoring F1 (CMU dict, distancia fonética, confusiones)
+  src/prosody/  F0 y ritmo por DSP puro
+  src/tts/      audio de referencia (síntesis local del sistema)
+  src/models/   descarga de modelos con progreso y SHA-256
+docs/           PLAN.md, FASE2.md, SEGURIDAD.md
+DESIGN.md       sistema visual «cuaderno cálido»
 ```
 
 ## Decisiones técnicas
 
-Resumen (el detalle y el porqué están en `docs/PLAN.md`):
+Resumen (el detalle y el porqué están en `docs/PLAN.md` y `docs/FASE2.md`):
 
 | Tema | Decisión |
 |---|---|
-| UI | Tauri v2 + React 19 + TS |
-| Audio | Captura en Rust (`cpal`), 16 kHz mono |
-| STT | Local: sherpa-onnx (conversación) + whisper.cpp (calificación) |
-| TTS | sherpa-onnx (Piper/Kokoro) |
-| LLM | Local con llama.cpp |
+| UI | Tauri v2 + React 19 + TS, diseño «cuaderno cálido» |
+| Audio | Captura en Rust (`cpal`), 16 kHz mono, solo memoria |
+| STT | Local: whisper.cpp (`whisper-rs`) con Metal; streaming sherpa-onnx para conversación queda previsto |
+| TTS | Por ahora la síntesis local del sistema (macOS); TTS empaquetado (sherpa-onnx) para otras plataformas |
+| Pronunciación | F1: CMU dict + distancia fonética + confusiones es→en. F2: prosodia por DSP (entregada) + alineación forzada ONNX con onnxruntime-rs (decidido, pendiente) |
+| LLM | Local con llama.cpp (pendiente) |
 | Nube | Opcional, con `OPENAI_API_KEY` desde variable de entorno |
 
 ## Licencia
