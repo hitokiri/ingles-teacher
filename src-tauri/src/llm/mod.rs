@@ -112,6 +112,11 @@ pub fn companion_system(topic: Option<&str>) -> String {
      frases simples, respóndele simple; si escribe bien, puedes subir un poco.\n\
      - Mantén la conversación viva: termina siempre con una pregunta o un \
      comentario que invite a seguir hablando.\n\
+     - Responde primero a lo que te preguntan. Si no sabes algo porque no te lo \
+     han dicho, dilo con naturalidad e invítale a contarlo; nunca inventes \
+     hechos ni conversaciones pasadas que no han ocurrido.\n\
+     - No repitas una pregunta que ya hiciste: si la charla se estanca, cambia \
+     de rumbo con algo nuevo ligado a lo que se ha dicho.\n\
      - Sé breve: 2 a 4 frases. Nada de sermones ni listas largas.\n\
      - Corrige con cariño y solo lo más útil: como máximo una corrección por \
      mensaje, al final, empezando con «By the way, ...». Nunca corrijas cada \
@@ -351,6 +356,11 @@ mod tests {
         assert!(s.contains("pregunta"));
         assert!(s.contains("By the way"));
         assert!(s.contains("máximo una corrección"));
+        // Responde primero lo que le preguntan y no se inventa el pasado
+        // (ninguna regla anti-bucle sin esto: el modelo de 2B divaga)
+        assert!(s.contains("Responde primero"));
+        assert!(s.contains("nunca inventes"));
+        assert!(s.contains("No repitas una pregunta"));
         // Sin tema: la charla es libre
         assert!(!s.contains("Tema de la conversación"));
     }

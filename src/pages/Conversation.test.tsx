@@ -87,6 +87,31 @@ describe('Conversation', () => {
     await waitFor(() => expect(screen.getByTestId('chat-msg-1')).toHaveTextContent('How about you?'))
   })
 
+  it('un turno sin voz (Whisper devuelve vacío) no llega ni al chat ni al compañero', async () => {
+    // El backend ya quita las etiquetas de no-voz ([BLANK_AUDIO]); lo que llega
+    // vacío no es un turno y no debe mandarse al compañero
+    vi.mocked(invoke).mockImplementation(async (cmd: string) => {
+      if (cmd === 'llm_status') return statusCon
+      if (cmd === 'start_listening') {
+        return { recording: true, device: 'Mic', sample_rate: 48000, channels: 1 }
+      }
+      if (cmd === 'stop_listening') return undefined
+      if (cmd === 'transcribe_last') return { text: '', segments: [] }
+      return undefined
+    })
+    render(<Conversation onBack={() => {}} onOpenSettings={() => {}} />)
+    await waitFor(() => expect(screen.getByTestId('chat-input')).toBeEnabled())
+
+    await userEvent.click(screen.getByTestId('chat-mic'))
+    emitEvent('turn-complete', { reason: 'silence', speech_ms: 1200, total_ms: 3000 })
+
+    await waitFor(() => expect(screen.getByTestId('chat-error')).toHaveTextContent('No te entendí'))
+    // Ningún mensaje en el chat y ninguna llamada al compañero
+    expect(screen.queryByTestId('chat-msg-0')).not.toBeInTheDocument()
+    const chats = (mockInvoke.mock.calls as unknown as Array<[string]>).filter(([c]) => c === 'llm_chat')
+    expect(chats).toHaveLength(0)
+  })
+
   it('un error del compañero se muestra y el turno queda', async () => {
     vi.mocked(invoke).mockImplementation(async (cmd: string) => {
       if (cmd === 'llm_status') return statusCon

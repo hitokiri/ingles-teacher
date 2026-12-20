@@ -18,8 +18,8 @@ hablar o escribir.
 Validado en hardware real (Apple M4 Pro, macOS, micrófono integrado):
 
 - [x] Estructura Tauri v2 + React 19 + TypeScript + Vite
-- [x] Pruebas unitarias (Vitest, 74), e2e (Playwright, 28) y Rust (cargo test,
-      97 de la app + 7 del worker) con mock del backend
+- [x] Pruebas unitarias (Vitest, 75), e2e (Playwright, 28) y Rust (cargo test,
+      98 de la app + 7 del worker) con mock del backend
 - [x] Captura de micrófono con `cpal` + medidor de nivel en la interfaz
 - [x] Fin de turno por VAD de energía (silencio ≥ 700 ms, voz mín 200 ms, máx 20 s) → evento `turn-complete`
 - [x] STT local con whisper.cpp (`whisper-rs`, Metal en Apple Silicon); modelos tiny/base/small

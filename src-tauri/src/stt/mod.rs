@@ -97,8 +97,12 @@ impl WhisperEngine {
         let mut segments = Vec::new();
 
         for segment in state.as_iter() {
-            let part = segment.to_string();
-            let part = part.trim();
+            // Whisper anota el audio sin voz con etiquetas (`[BLANK_AUDIO]`,
+            // `[MUSIC]`, `[APPLAUSE]`…): no son lo que se dijo y mandarlos al
+            // compañero descarrila la charla. Se quitan; si el segmento no
+            // queda con nada, se descarta entero.
+            let stripped = strip_non_speech_tags(&segment.to_string());
+            let part = stripped.trim();
             if part.is_empty() {
                 continue
             }
@@ -116,6 +120,37 @@ impl WhisperEngine {
 
         Ok(Transcription { text, segments })
     }
+}
+
+/// Quita las etiquetas de audio sin voz que Whisper inserta en el texto, del
+/// estilo `[BLANK_AUDIO]`, `[MUSIC]` o `[APPLAUSE]`: entre corchetes y sólo
+/// mayúsculas, guiones bajos y espacios. Lo que no sea una etiqueta (p. ej.
+/// `[note]` en minúsculas) se deja intacto.
+fn strip_non_speech_tags(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(open) = rest.find('[') {
+        let Some(close_offset) = rest[open + 1..].find(']') else {
+            // Sin corchete de cierre: lo que queda no tiene etiqueta
+            out.push_str(rest);
+            return out;
+        };
+        let tag = &rest[open + 1..open + 1 + close_offset];
+        let is_tag = !tag.is_empty()
+            && tag
+                .chars()
+                .all(|c| c.is_ascii_uppercase() || c == '_' || c == ' ');
+        out.push_str(&rest[..open]);
+        if is_tag {
+            rest = &rest[open + 1 + close_offset + 1..];
+        } else {
+            // No es etiqueta: se conserva el `[` y se sigue después
+            out.push('[');
+            rest = &rest[open + 1..];
+        }
+    }
+    out.push_str(rest);
+    out
 }
 
 /// Hilos para la inferencia: ni todos (satura) ni uno (va lento)
@@ -143,6 +178,28 @@ mod tests {
 
         let error = engine.transcribe(missing, &[], "en").unwrap_err();
         assert!(error.contains("No hay audio"));
+    }
+
+    #[test]
+    fn las_etiquetas_de_audio_sin_voz_se_eliminan() {
+        // El caso que descarrilaba la charla: Whisper devuelve [BLANK_AUDIO]
+        // cuando el turno no tenía voz útil; no debe llegar como texto. El
+        // helper quita la etiqueta y quien llama recorta (acá se ve el contrato)
+        assert_eq!(strip_non_speech_tags("[BLANK_AUDIO]"), "");
+        assert!(strip_non_speech_tags("  [BLANK_AUDIO]  ").trim().is_empty());
+        assert_eq!(strip_non_speech_tags("[MUSIC][APPLAUSE]"), "");
+
+        // Lo hablado de verdad se queda intacto
+        assert_eq!(strip_non_speech_tags("I like coffee"), "I like coffee");
+
+        // Un corchete que no es etiqueta (minúsculas) se conserva
+        assert_eq!(strip_non_speech_tags("a [note] b"), "a [note] b");
+
+        // Una etiqueta en medio se quita y lo demás sobrevive
+        let middle = strip_non_speech_tags("Hello [MUSIC] world");
+        assert!(!middle.contains("MUSIC"));
+        assert!(middle.contains("Hello"));
+        assert!(middle.contains("world"));
     }
 
     /// Necesita el modelo descargado (~487 MB). Se corre a mano:
