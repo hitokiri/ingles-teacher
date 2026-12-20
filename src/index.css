@@ -36,6 +36,10 @@ body {
   color: var(--text);
   font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
   line-height: 1.5;
+  /* Evita que quede una sola palabra huérfana al final de los párrafos
+     (aviso 'straggler' del chequeo de impeccable; se ignora si el
+     navegador no lo soporta) */
+  text-wrap: pretty;
 }
 
 .app {
@@ -299,6 +303,13 @@ body {
 .pron-controls input:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
+}
+
+/* El placeholder del navegador (#757575) no llegaba a 4.5:1 sobre el
+   fondo; con --muted sí (aviso 'low-contrast' del chequeo) */
+.pron-controls input::placeholder {
+  color: var(--muted);
+  opacity: 1;
 }
 
 .pron-score {
