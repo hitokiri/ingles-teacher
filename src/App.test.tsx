@@ -18,6 +18,7 @@ describe('App', () => {
         }
       }
       if (cmd === 'list_models') return []
+      if (cmd === 'list_llm_models') return []
       if (cmd === 'list_tts_voices') return []
       if (cmd === 'list_input_devices') return [{ name: 'MacBook Pro Microphone', is_default: true }]
       if (cmd === 'audio_state') return { recording: false, level: 0 }
@@ -39,6 +40,7 @@ describe('App', () => {
         return { ok: true, version: '0.1.0', os: 'macos', arch: 'aarch64', audio: { stt: false, tts: false } }
       }
       if (cmd === 'list_models') return []
+      if (cmd === 'list_llm_models') return []
       if (cmd === 'list_tts_voices') return []
       if (cmd === 'list_input_devices') return []
       if (cmd === 'audio_state') return { recording: false, level: 0 }
@@ -66,6 +68,7 @@ describe('App', () => {
         return { ok: true, version: '0.1.0', os: 'macos', arch: 'aarch64', audio: { stt: false, tts: false } }
       }
       if (cmd === 'list_models') return []
+      if (cmd === 'list_llm_models') return []
       if (cmd === 'list_tts_voices') return []
       if (cmd === 'list_input_devices') return []
       if (cmd === 'audio_state') return { recording: false, level: 0 }

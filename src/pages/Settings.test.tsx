@@ -18,6 +18,21 @@ const modelo = {
   is_recommended: false,
 }
 
+const modeloLlm = {
+  id: 'qwen3.5-2b-q4-km',
+  name: 'Qwen3.5 2B · Q4_K_M',
+  description: 'El equilibrio probado en la app.',
+  pros: ['Rápido en Apple Silicon'],
+  cons: ['Vocabulario más limitado que el 4B'],
+  filename: 'Qwen3.5-2B-Q4_K_M.gguf',
+  size_mb: 1221.5,
+  is_downloaded: false,
+  is_downloading: false,
+  download_progress: 0,
+  is_active: false,
+  is_recommended: true,
+}
+
 describe('Settings (panel aparte)', () => {
   beforeEach(() => {
     localStorage.clear()
@@ -26,11 +41,12 @@ describe('Settings (panel aparte)', () => {
       if (cmd === 'list_input_devices') return [{ name: 'MacBook Pro Microphone', is_default: true }]
       if (cmd === 'list_tts_voices') return ['Samantha']
       if (cmd === 'list_models') return [modelo]
+      if (cmd === 'list_llm_models') return [modeloLlm]
       return undefined
     })
   })
 
-  it('reúne las tres secciones: micrófono (con su prueba), voz y modelos', async () => {
+  it('reúne las secciones: micrófono (con su prueba), voz, modelos y conversación', async () => {
     render(<Settings onBack={() => {}} />)
 
     await waitFor(() => expect(screen.getByTestId('settings-page')).toBeInTheDocument())
@@ -39,6 +55,8 @@ describe('Settings (panel aparte)', () => {
     expect(screen.getByTestId('mic-toggle')).toBeVisible()
     expect(screen.getByTestId('settings-voice')).toBeVisible()
     expect(screen.getByTestId('model-tiny')).toBeVisible()
+    // El catálogo del compañero, con sus bondades y debilidades
+    expect(screen.getByTestId('llm-model-qwen3.5-2b-q4-km')).toBeVisible()
   })
 
   it('el botón volver avisa al padre', async () => {

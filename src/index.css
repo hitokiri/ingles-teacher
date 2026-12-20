@@ -392,6 +392,46 @@ h3 {
   background: var(--bg);
 }
 
+/* Bondades y debilidades de cada modelo (catálogo de conversación) */
+
+.tradeoffs {
+  margin: 0.5rem 0 0;
+}
+
+.tradeoff {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0.3rem 0 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.tradeoff-mark {
+  flex-shrink: 0;
+  font-weight: 700;
+}
+
+.tradeoff[data-kind='pro'] .tradeoff-mark {
+  color: var(--ok);
+}
+
+.tradeoff[data-kind='con'] .tradeoff-mark {
+  color: var(--warn);
+}
+
+/* Texto solo para lectores de pantalla */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 /* --- Chips de estado --- */
 
 .chip {

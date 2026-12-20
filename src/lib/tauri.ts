@@ -51,6 +51,25 @@ export interface ModelInfo {
   is_recommended: boolean
 }
 
+/** Un modelo de conversación (el compañero) del catalogo. */
+export interface LlmModelInfo {
+  id: string
+  name: string
+  description: string
+  /** Bondades: por qué elegirlo */
+  pros: string[]
+  /** Debilidades: qué se paga a cambio */
+  cons: string[]
+  filename: string
+  size_mb: number
+  is_downloaded: boolean
+  is_downloading: boolean
+  download_progress: number
+  /** Es el que usa el compañero ahora mismo */
+  is_active: boolean
+  is_recommended: boolean
+}
+
 /** Progreso de una descarga en curso. */
 export interface ModelProgress {
   id: string
@@ -173,6 +192,9 @@ export const EVENTS = {
   modelsUpdated: 'models-updated',
   modelDownloadProgress: 'model-download-progress',
   modelDownloadComplete: 'model-download-complete',
+  llmModelsUpdated: 'llm-models-updated',
+  llmDownloadProgress: 'llm-download-progress',
+  llmDownloadComplete: 'llm-download-complete',
 } as const
 
 export async function health(): Promise<Health> {
@@ -233,6 +255,31 @@ export async function selectModel(id: string): Promise<void> {
 /** Borra un modelo descargado. */
 export async function deleteModel(id: string): Promise<void> {
   await invoke<void>('delete_model', { id })
+}
+
+/** Modelos de conversación (el compañero) disponibles para descargar. */
+export async function listLlmModels(): Promise<LlmModelInfo[]> {
+  return invoke<LlmModelInfo[]>('list_llm_models')
+}
+
+/** Descarga un modelo de conversación (el backend avisa del progreso por eventos). */
+export async function downloadLlmModel(id: string): Promise<void> {
+  await invoke<void>('download_llm_model', { id })
+}
+
+/** Cancela una descarga de modelo de conversación en curso. */
+export async function cancelLlmDownload(id: string): Promise<void> {
+  await invoke<void>('cancel_llm_download', { id })
+}
+
+/** Marca qué modelo de conversación usa el compañero. */
+export async function selectLlmModel(id: string): Promise<void> {
+  await invoke<void>('select_llm_model', { id })
+}
+
+/** Borra un modelo de conversación descargado. */
+export async function deleteLlmModel(id: string): Promise<void> {
+  await invoke<void>('delete_llm_model', { id })
 }
 
 /** Transcribe lo último grabado con el modelo activo. */

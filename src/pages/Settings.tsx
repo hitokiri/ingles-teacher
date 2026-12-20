@@ -1,3 +1,4 @@
+import LlmModelPicker from '../components/LlmModelPicker'
 import MicSelect from '../components/MicSelect'
 import MicTest from '../components/MicTest'
 import ModelPicker from '../components/ModelPicker'
@@ -6,7 +7,8 @@ import SettingsPanel from '../components/SettingsPanel'
 /**
  * Panel de configuración (patrón del proyecto hermano matematicas-teacher):
  * una vista aparte —no tarjetas sueltas en la página principal— con todo lo
- * que se configura: micrófono, voz de referencia y modelos de reconocimiento.
+ * que se configura: micrófono, voz de referencia, modelos de reconocimiento
+ * y el modelo de conversación (el compañero).
  */
 export default function Settings({ onBack }: { onBack: () => void }) {
   return (
@@ -29,6 +31,8 @@ export default function Settings({ onBack }: { onBack: () => void }) {
       <SettingsPanel />
 
       <ModelPicker />
+
+      <LlmModelPicker />
     </div>
   )
 }

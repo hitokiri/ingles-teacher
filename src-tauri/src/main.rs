@@ -3,6 +3,7 @@
 mod align;
 mod audio;
 mod commands;
+mod llm;
 mod models;
 mod prosody;
 mod pronounce;
@@ -32,6 +33,8 @@ fn main() {
         .manage(Arc::new(stt::WhisperEngine::new()))
         // El alineador forzada se carga perezoso y queda cacheado aquí
         .manage(Mutex::<Option<Arc<Aligner>>>::new(None))
+        // El worker del LLM se lanza a la primera conversación y se cachea
+        .manage(Arc::new(llm::WorkerManager::default()))
         .setup(|app| {
             // Los modelos (whisper, LLM, voces) viven en <app_data_dir>/models
             let models_dir = app
@@ -49,7 +52,10 @@ fn main() {
                 models_dir.display()
             );
 
-            app.manage(models::ModelManager::new(models_dir));
+            app.manage(models::ModelManager::new(models_dir.clone()));
+            // El catálogo de modelos de conversación (el compañero) comparte
+            // la carpeta de modelos con los de voz
+            app.manage(models::llm::LlmManager::new(models_dir));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -72,6 +78,13 @@ fn main() {
             commands::speak_reference,
             commands::list_tts_voices,
             commands::get_last_recording,
+            commands::list_llm_models,
+            commands::download_llm_model,
+            commands::cancel_llm_download,
+            commands::select_llm_model,
+            commands::delete_llm_model,
+            commands::llm_status,
+            commands::llm_chat,
         ])
         .build(tauri::generate_context!())
         .expect("error while running tauri application")
@@ -82,6 +95,11 @@ fn main() {
             if let RunEvent::ExitRequested { .. } = event {
                 if let Some(engine) = app_handle.try_state::<Arc<stt::WhisperEngine>>() {
                     engine.shutdown();
+                }
+                // El worker del LLM se apaga (y se recolecta) para no dejar
+                // procesos huérfanos con el modelo en memoria
+                if let Some(manager) = app_handle.try_state::<Arc<llm::WorkerManager>>() {
+                    manager.shutdown();
                 }
             }
         });

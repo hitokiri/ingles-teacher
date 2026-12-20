@@ -143,6 +143,25 @@ test('cancelar una descarga la detiene y avisa', async ({ page }) => {
   await expect(tiny.getByRole('button', { name: 'Descargar' })).toBeVisible()
 })
 
+test('el catálogo de conversación muestra bondades y debilidades y se puede descargar', async ({ page }) => {
+  await page.goto('/')
+  await openSettings(page)
+  const modelo = page.getByTestId('llm-model-qwen3.5-2b-q4-km')
+  await expect(modelo).toBeVisible()
+  // La decisión de descarga es informada: se ven las dos caras de cada modelo
+  await expect(modelo).toContainText('Recomendado')
+  await expect(modelo).toContainText('Rápido en Apple Silicon')
+  await expect(modelo).toContainText('Vocabulario y matices más limitados')
+
+  await modelo.getByRole('button', { name: 'Descargar' }).click()
+  await expect(modelo.getByRole('button', { name: /Cancelar/ })).toBeVisible()
+
+  // El mock termina en ~0.5 s: modelo descargado, aviso y acciones
+  await expect(page.getByTestId('llm-models-note')).toContainText('descargado y verificado', { timeout: 5000 })
+  await modelo.getByRole('button', { name: 'Usar' }).click()
+  await expect(modelo).toContainText('En uso')
+})
+
 test('grabar, parar y transcribir muestra el texto reconocido', async ({ page }) => {
   await page.goto('/')
 

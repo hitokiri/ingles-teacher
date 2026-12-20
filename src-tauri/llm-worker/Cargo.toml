@@ -1,0 +1,20 @@
+[package]
+name = "ingles-llm-worker"
+version = "0.1.0"
+description = "Worker de inferencia LLM (llama.cpp) para ingles-teacher; proceso aparte del ggml de whisper.cpp"
+authors = ["you"]
+edition = "2021"
+
+# llama.cpp va enlazado estático (Metal + CPU dentro del binario en macOS),
+# igual que whisper-rs en la app principal. Misma versión que ya está probada
+# en matematicas-teacher en esta máquina.
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+llama-cpp-2 = { version = "=0.1.158", features = ["dynamic-backends"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+llama-cpp-2 = "=0.1.158"
+
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+log = "0.4"
+env_logger = "0.11"

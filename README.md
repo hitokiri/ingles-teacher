@@ -49,7 +49,9 @@ npm run dev          # solo frontend (en el navegador el backend no responde)
 ```
 
 La primera vez, descarga un modelo de reconocimiento desde la propia app (la sección
-**Modelos**); sin modelo no se puede transcribir. El audio solo vive en memoria:
+**Modelos**); sin modelo no se puede transcribir. La sección **Modelo de conversación**
+ofrece el catálogo del compañero (de ~0.9 a ~2.6 GB) con las bondades y debilidades de
+cada cuantización, para elegir según tu máquina. El audio solo vive en memoria:
 nunca se escribe a disco ni se envía a ningún servicio ([`docs/SEGURIDAD.md`](docs/SEGURIDAD.md)).
 
 ## Pruebas

@@ -64,17 +64,74 @@ const catalog = [
   { id: 'small', name: 'Small', description: 'Buen equilibrio.', filename: 'ggml-small.en.bin', size_mb: 487.6, is_recommended: true },
 ]
 
+// Catalogo espejo del catalogo de conversacion (models/llm.rs)
+const llmCatalog = [
+  {
+    id: 'qwen3.5-2b-ud-q2-k-xl',
+    name: 'Qwen3.5 2B · Q2_K_XL (el más ligero)',
+    description: 'Lo mínimo para conversar: para máquinas con poca memoria o poco disco.',
+    pros: ['Pesa lo mínimo (~0.9 GB) y funciona en casi cualquier equipo'],
+    cons: ['Calidad claramente menor: más errores y vocabulario pobre'],
+    filename: 'Qwen3.5-2B-UD-Q2_K_XL.gguf',
+    size_mb: 921.8,
+    is_recommended: false,
+  },
+  {
+    id: 'qwen3.5-2b-q4-km',
+    name: 'Qwen3.5 2B · Q4_K_M',
+    description: 'El equilibrio probado en la app: conversa fluido sin internet.',
+    pros: [
+      'Rápido en Apple Silicon (medido: ~46 tokens/s en un M4 Pro)',
+      'Ligero en memoria: cómodo en equipos con 8 GB de RAM',
+    ],
+    cons: ['Vocabulario y matices más limitados que el 4B'],
+    filename: 'Qwen3.5-2B-Q4_K_M.gguf',
+    size_mb: 1221.5,
+    is_recommended: true,
+  },
+  {
+    id: 'qwen3.5-2b-q8-0',
+    name: 'Qwen3.5 2B · Q8_0',
+    description: 'Casi la calidad completa del 2B: el mismo cerebro, menos compresión.',
+    pros: ['Respuestas más estables, con menos errores gramaticales'],
+    cons: ['Pesa ~1.9 GB y va algo más lento'],
+    filename: 'Qwen3.5-2B-Q8_0.gguf',
+    size_mb: 1918.8,
+    is_recommended: false,
+  },
+  {
+    id: 'qwen3.5-4b-q4-km',
+    name: 'Qwen3.5 4B · Q4_K_M',
+    description: 'El más capaz: conversaciones más ricas y mejor contexto.',
+    pros: ['Mejor vocabulario, gramática y comprensión de lo que dices'],
+    cons: ['Pide 16 GB de RAM (o más) para ir cómodo', 'La descarga pesa ~2.6 GB'],
+    filename: 'Qwen3.5-4B-Q4_K_M.gguf',
+    size_mb: 2614.0,
+    is_recommended: false,
+  },
+]
+
 const state = {
   recording: false,
   downloaded: [],
   active: null,
+  // Modelos de conversacion (el companero): estado aparte del de voz
+  llmDownloaded: [],
+  llmActive: null,
 }
 
 /** Descargas simuladas: id -> { timer, progress } */
 const downloads = new Map()
 
-const startDownload = (id) => {
-  if (state.downloaded.includes(id)) return Promise.reject(new Error('El modelo ya esta descargado'))
+// Lo usan los dos catalogos (voz y conversacion); solo cambian los eventos
+// que emite y la lista donde se anota lo descargado
+const startDownload = (id, kind = 'voice') => {
+  const llm = kind === 'llm'
+  const events = llm
+    ? { progress: 'llm-download-progress', complete: 'llm-download-complete', updated: 'llm-models-updated' }
+    : { progress: 'model-download-progress', complete: 'model-download-complete', updated: 'models-updated' }
+  const already = llm ? state.llmDownloaded : state.downloaded
+  if (already.includes(id)) return Promise.reject(new Error('El modelo ya esta descargado'))
   if (downloads.has(id)) return Promise.reject(new Error('El modelo ya se esta descargando'))
 
   let progress = 0
@@ -87,20 +144,22 @@ const startDownload = (id) => {
     if (fails && progress >= 50) {
       clearInterval(timer)
       downloads.delete(id)
-      dispatch('model-download-complete', { id, ok: false, error: 'simulada: cayo la red' })
-      dispatch('models-updated')
+      dispatch(events.complete, { id, ok: false, error: 'simulada: cayo la red' })
+      dispatch(events.updated)
       return
     }
     if (progress >= 100) {
       clearInterval(timer)
       downloads.delete(id)
-      state.downloaded.push(id)
-      dispatch('model-download-progress', { id, downloaded: 100, total: 100, percentage: 100 })
-      dispatch('model-download-complete', { id, ok: true })
-      dispatch('models-updated')
+      // Se relea el estado: borrar otro modelo reemplaza el arreglo entero
+      const target = llm ? state.llmDownloaded : state.downloaded
+      target.push(id)
+      dispatch(events.progress, { id, downloaded: 100, total: 100, percentage: 100 })
+      dispatch(events.complete, { id, ok: true })
+      dispatch(events.updated)
       return
     }
-    dispatch('model-download-progress', { id, downloaded: progress, total: 100, percentage: progress })
+    dispatch(events.progress, { id, downloaded: progress, total: 100, percentage: progress })
   }, 120)
 
   downloads.set(id, { timer, progress: 0 })
@@ -181,6 +240,42 @@ const mockInvoke = (cmd, args) => {
     case 'delete_model':
       state.downloaded = state.downloaded.filter((m) => m !== args.id)
       if (state.active === args.id) state.active = null
+      return Promise.resolve(undefined)
+
+    case 'list_llm_models':
+      return Promise.resolve(
+        llmCatalog.map((model) => ({
+          ...model,
+          is_downloaded: state.llmDownloaded.includes(model.id),
+          is_downloading: downloads.has(model.id),
+          download_progress: downloads.get(model.id)?.progress ?? 0,
+          is_active: state.llmActive === model.id,
+        })),
+      )
+
+    case 'download_llm_model':
+      return startDownload(args.id, 'llm')
+
+    case 'cancel_llm_download': {
+      const handle = downloads.get(args.id)
+      if (!handle) return Promise.reject(new Error('No hay ninguna descarga en curso'))
+      clearInterval(handle.timer)
+      downloads.delete(args.id)
+      dispatch('llm-download-complete', { id: args.id, ok: false, error: 'Descarga cancelada' })
+      dispatch('llm-models-updated')
+      return Promise.resolve(undefined)
+    }
+
+    case 'select_llm_model':
+      if (!state.llmDownloaded.includes(args.id)) {
+        return Promise.reject(new Error('El modelo no esta descargado'))
+      }
+      state.llmActive = args.id
+      return Promise.resolve(undefined)
+
+    case 'delete_llm_model':
+      state.llmDownloaded = state.llmDownloaded.filter((m) => m !== args.id)
+      if (state.llmActive === args.id) state.llmActive = null
       return Promise.resolve(undefined)
 
     case 'transcribe_last':

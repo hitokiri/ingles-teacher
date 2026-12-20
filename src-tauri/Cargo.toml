@@ -5,6 +5,14 @@ description = "Companero para aprender y practicar ingles: pronunciacion, conver
 authors = ["you"]
 edition = "2021"
 
+# Workspace: la app + el worker del LLM. El worker vive en un proceso aparte a
+# propósito: whisper.cpp (ggml 0.9) y llama.cpp (ggml 0.26) vendorizan copias
+# incompatibles de ggml y linkearlas juntas corrompe la memoria en runtime
+# (docs/PLAN.md §10, «Corrección 2026-12-20»). Compartir target/ evita
+# recompilar llama.cpp dos veces.
+[workspace]
+members = [".", "llm-worker"]
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
@@ -30,6 +38,11 @@ tokio = { version = "1", features = ["rt-multi-thread"] }
 # El audio de la propia toma viaja al webview en base64 (solo memoria)
 base64 = "0.22"
 ort = "2.0.0-rc.15"
+
+# OJO: el LLM (llama-cpp-2) NO vive aquí. whisper.cpp y llama.cpp vendorizan
+# ggml incompatible (0.9 vs 0.26) y linkearlas en un solo binario corrompe la
+# memoria: la inferencia del compañero corre en `llm-worker`, proceso aparte
+# del mismo workspace (docs/PLAN.md §10).
 
 [features]
 # En produccion la app sirve el frontend empaquetado; `tauri dev` usa el devUrl.

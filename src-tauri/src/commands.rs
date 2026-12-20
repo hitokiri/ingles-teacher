@@ -9,6 +9,8 @@ use crate::audio::{
     capture::{Recorder, RecordingState, STATE_EVENT},
     SAMPLE_RATE,
 };
+use crate::llm;
+use crate::models::llm::{LlmManager, LlmModelInfo};
 use crate::models::{ModelInfo, ModelManager};
 use crate::prosody::{self, ProsodyReport};
 use crate::pronounce::{self, PronunciationScore};
@@ -342,4 +344,74 @@ pub async fn get_last_recording(state: State<'_, AudioState>) -> Result<String, 
     })
     .await
     .map_err(|e| format!("No se pudo preparar el audio: {e}"))?
+}
+
+/// ¿Hay modelo de conversación (.gguf) instalado? Barato: solo mira el disco.
+/// Refleja el elegido en la interfaz (o el primer .gguf, si no hay selección).
+#[tauri::command]
+pub fn llm_status(
+    models: State<'_, ModelManager>,
+    llm_models: State<'_, LlmManager>,
+) -> llm::LlmStatus {
+    let dir = models.dir();
+    llm::status(dir, llm_models.effective_path().as_deref())
+}
+
+/// Respuesta del compañero para la conversación: recibe los turnos previos
+/// (el historial vive en la interfaz) y se los pasa al worker de inferencia
+/// (proceso aparte: el ggml de llama.cpp no puede convivir en el mismo
+/// binario con el de whisper.cpp, ver `llm/`). La espera es bloqueante y va
+/// a spawn_blocking, como la transcripción.
+#[tauri::command]
+pub async fn llm_chat(
+    models: State<'_, ModelManager>,
+    llm_models: State<'_, LlmManager>,
+    worker: State<'_, Arc<llm::WorkerManager>>,
+    turns: Vec<llm::Turn>,
+) -> Result<llm::Reply, String> {
+    let dir = models.dir().to_path_buf();
+    // El modelo elegido en la interfaz (o el primer .gguf del disco)
+    let file = llm_models.effective_path();
+    let worker = Arc::clone(&worker);
+    tauri::async_runtime::spawn_blocking(move || {
+        worker.chat(&dir, file.as_deref(), &llm::companion_system(), &turns)
+    })
+    .await
+    .map_err(|e| format!("La conversación falló: {e}"))?
+}
+
+/// Catálogo de modelos de conversación (el compañero) disponibles para
+/// descargar, con sus bondades y debilidades para elegir según la máquina.
+#[tauri::command]
+pub fn list_llm_models(llm_models: State<'_, LlmManager>) -> Vec<LlmModelInfo> {
+    llm_models.list()
+}
+
+/// Descarga un modelo de conversación (la app lo baja y verifica con SHA-256;
+/// el worker solo lee el disco).
+#[tauri::command]
+pub fn download_llm_model(
+    app: AppHandle,
+    llm_models: State<'_, LlmManager>,
+    id: String,
+) -> Result<(), String> {
+    llm_models.download(app, &id)
+}
+
+/// Cancela una descarga de modelo de conversación en curso.
+#[tauri::command]
+pub fn cancel_llm_download(llm_models: State<'_, LlmManager>, id: String) -> Result<(), String> {
+    llm_models.cancel(&id)
+}
+
+/// Marca qué modelo de conversación usa el compañero.
+#[tauri::command]
+pub fn select_llm_model(llm_models: State<'_, LlmManager>, id: String) -> Result<(), String> {
+    llm_models.select(&id)
+}
+
+/// Borra un modelo de conversación descargado.
+#[tauri::command]
+pub fn delete_llm_model(llm_models: State<'_, LlmManager>, id: String) -> Result<(), String> {
+    llm_models.delete(&id)
 }

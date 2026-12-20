@@ -8,7 +8,9 @@ src-tauri/gen/schemas/
 .DS_Store
 
 # Modelos y diccionarios descargados en tiempo de ejecucion
-models/
+# (anclado a la raiz: sin la barra inicial, `models/` tambien ignoraba
+# el codigo fuente src-tauri/src/models/)
+/models/
 data/models/
 data/voices/
 
