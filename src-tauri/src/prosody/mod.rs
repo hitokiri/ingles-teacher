@@ -250,7 +250,7 @@ fn contour_shape(voiced: &[(f64, f64)]) -> Contour {
 
 /// Muestra el contorno con como maximo `max` puntos para la grafica.
 fn downsample(voiced: &[(f64, f64)], max: usize) -> Vec<[f64; 2]> {
-    let step = ((voiced.len() + max - 1) / max).max(1);
+    let step = voiced.len().div_ceil(max).max(1);
     voiced.iter().step_by(step).map(|(t, f)| [*t, *f]).collect()
 }
 

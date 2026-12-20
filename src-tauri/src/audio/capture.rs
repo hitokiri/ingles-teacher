@@ -283,7 +283,7 @@ pub fn list_input_devices() -> Result<Vec<InputDeviceInfo>, String> {
     }
 
     // El default primero para que la opción recomendada encabece la lista
-    infos.sort_by(|a, b| b.is_default.cmp(&a.is_default));
+    infos.sort_by_key(|info| !info.is_default);
     Ok(infos)
 }
 

@@ -263,6 +263,9 @@ enum Step {
 }
 
 /// Alinea las palabras objetivo con las oídas (Levenshtein ponderado).
+// La matriz de programación dinámica se recorre por índices a propósito:
+// cada celda necesita sus tres vecinas (i-1,j-1), (i-1,j) e (i,j-1).
+#[allow(clippy::needless_range_loop)]
 fn align_words(
     target: &[String],
     heard: &[String],
