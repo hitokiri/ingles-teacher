@@ -37,10 +37,61 @@ export interface RecordingState {
   channels: number | null
 }
 
+/** Un modelo de reconocimiento de voz del catalogo. */
+export interface ModelInfo {
+  id: string
+  name: string
+  description: string
+  filename: string
+  size_mb: number
+  is_downloaded: boolean
+  is_downloading: boolean
+  download_progress: number
+  is_active: boolean
+  is_recommended: boolean
+}
+
+/** Progreso de una descarga en curso. */
+export interface ModelProgress {
+  id: string
+  downloaded: number
+  total: number
+  percentage: number
+}
+
+/** Fragmento de audio con su texto. */
+export interface Segment {
+  start: number
+  end: number
+  text: string
+}
+
+/** Resultado de transcribir una grabación. */
+export interface Transcription {
+  text: string
+  segments: Segment[]
+}
+
+/** Motivo por el que terminó el turno de habla. */
+export type TurnReason = 'silence' | 'max_duration'
+
+/** Aviso de turno terminado que emite el backend (VAD por energía). */
+export interface TurnComplete {
+  reason: TurnReason
+  /** Milisegundos de voz detectados en el turno */
+  speech_ms: number
+  /** Duración total (ms) de la grabación */
+  total_ms: number
+}
+
 /** Nombres de los eventos que emite el backend. */
 export const EVENTS = {
   audioLevel: 'audio-level',
   recordingState: 'recording-state',
+  turnComplete: 'turn-complete',
+  modelsUpdated: 'models-updated',
+  modelDownloadProgress: 'model-download-progress',
+  modelDownloadComplete: 'model-download-complete',
 } as const
 
 export async function health(): Promise<Health> {
@@ -60,6 +111,41 @@ export async function stopListening(): Promise<void> {
 /** Si en este momento se está escuchando. */
 export async function isRecording(): Promise<boolean> {
   return invoke<boolean>('audio_state')
+}
+
+/** Segundos de audio grabados en la última toma. */
+export async function recordedSeconds(): Promise<number> {
+  return invoke<number>('recorded_seconds')
+}
+
+/** Modelos de reconocimiento de voz disponibles. */
+export async function listModels(): Promise<ModelInfo[]> {
+  return invoke<ModelInfo[]>('list_models')
+}
+
+/** Descarga un modelo (el backend avisa del progreso por eventos). */
+export async function downloadModel(id: string): Promise<void> {
+  await invoke<void>('download_model', { id })
+}
+
+/** Cancela una descarga en curso. */
+export async function cancelDownload(id: string): Promise<void> {
+  await invoke<void>('cancel_download', { id })
+}
+
+/** Marca un modelo como activo. */
+export async function selectModel(id: string): Promise<void> {
+  await invoke<void>('select_model', { id })
+}
+
+/** Borra un modelo descargado. */
+export async function deleteModel(id: string): Promise<void> {
+  await invoke<void>('delete_model', { id })
+}
+
+/** Transcribe lo último grabado con el modelo activo. */
+export async function transcribeLast(language?: string): Promise<Transcription> {
+  return invoke<Transcription>('transcribe_last', { language: language ?? null })
 }
 
 /** Suscripcion a un evento del backend; devuelve la funcion para cancelarla. */

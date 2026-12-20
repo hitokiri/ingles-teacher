@@ -1,5 +1,6 @@
 import BackendStatus from './components/BackendStatus'
 import MicTest from './components/MicTest'
+import ModelPicker from './components/ModelPicker'
 import Home from './pages/Home'
 
 function App() {
@@ -11,6 +12,7 @@ function App() {
         <BackendStatus />
       </header>
       <main>
+        <ModelPicker />
         <MicTest />
         <Home />
       </main>

@@ -30,13 +30,17 @@ test('la prueba de micrófono empieza y detiene la escucha', async ({ page }) =>
 
   const button = page.getByTestId('mic-toggle')
   await expect(button).toHaveText('Empezar a escuchar')
+  // Estado inicial: sin grabación ninguna
+  await expect(page.getByTestId('mic-info')).toHaveText('Detenido')
 
   await button.click()
   await expect(page.getByTestId('mic-info')).toContainText('Micrófono simulado · 48000 Hz · 1 canal(es)')
   await expect(button).toHaveText('Detener')
 
   await button.click()
-  await expect(page.getByTestId('mic-info')).toHaveText('Detenido')
+  // El mock simuló 3.2 s grabadas: se muestran en vez del "Detenido"
+  await expect(page.getByTestId('mic-info')).toHaveText('Grabado: 3.2 s')
+  await expect(button).toHaveText('Empezar a escuchar')
 })
 
 test('el medidor refleja el nivel de audio que emite el backend', async ({ page }) => {
@@ -47,4 +51,19 @@ test('el medidor refleja el nivel de audio que emite el backend', async ({ page 
   await page.evaluate(() => window.__e2e_emit?.('audio-level', { level: 0.5, peak: 0.8 }))
   await expect(page.getByTestId('mic-level-text')).toHaveText('Nivel: 50%')
   await expect(page.getByTestId('mic-level')).toHaveAttribute('style', /width: 50%/)
+})
+
+test('el fin de turno del VAD detiene la escucha solo', async ({ page }) => {
+  await page.goto('/')
+  const button = page.getByTestId('mic-toggle')
+  await button.click()
+  await expect(button).toHaveText('Detener')
+
+  await page.evaluate(() =>
+    window.__e2e_emit?.('turn-complete', { reason: 'silence', speech_ms: 1500, total_ms: 3200 }),
+  )
+
+  await expect(button).toHaveText('Empezar a escuchar')
+  await expect(page.getByTestId('turn-note')).toContainText('Hiciste una pausa')
+  await expect(page.getByTestId('mic-info')).toContainText('Grabado: 3.2 s')
 })

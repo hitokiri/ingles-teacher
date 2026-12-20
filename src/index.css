@@ -95,7 +95,13 @@ body {
   font-size: 0.875rem;
 }
 
-.mic-test button {
+.mic-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.mic-test button,
+.models button {
   padding: 0.5rem 1rem;
   border: 1px solid var(--accent);
   border-radius: 8px;
@@ -105,9 +111,72 @@ body {
   cursor: pointer;
 }
 
-.mic-test button:disabled {
+.mic-test button:disabled,
+.models button:disabled {
   opacity: 0.6;
   cursor: progress;
+}
+
+.models {
+  margin-bottom: 2rem;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.models h2 {
+  margin: 0 0 0.25rem;
+  font-size: 1.125rem;
+}
+
+.models ul {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.models li {
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.model-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.model-actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.progress {
+  height: 6px;
+  margin-top: 0.5rem;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  background: var(--accent);
+  transition: width 120ms linear;
+}
+
+.transcription {
+  margin: 0.75rem 0 0;
+  padding: 0.75rem;
+  border-radius: 8px;
+  background: var(--bg);
+  font-size: 1rem;
+  min-height: 2.5rem;
 }
 
 .meter {

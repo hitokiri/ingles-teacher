@@ -1,18 +1,32 @@
 //! Comandos expuestos al frontend.
 
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use tauri::{AppHandle, Emitter, State};
 
 use crate::audio::{
     capture::{Recorder, RecordingState, STATE_EVENT},
-    status as audio_status,
+    status as audio_status, SAMPLE_RATE,
 };
+use crate::models::{ModelInfo, ModelManager};
+use crate::stt::{Transcription, WhisperEngine};
 use crate::types::Health;
 
-/// Estado compartido de la grabación: `None` cuando no se está escuchando.
-#[derive(Default)]
-pub struct AudioState(pub Mutex<Option<Recorder>>);
+/// Estado compartido de la grabación.
+pub struct AudioState {
+    pub recorder: Mutex<Option<Recorder>>,
+    /// Audio de la última grabación, mono a 16 kHz, solo en memoria
+    pub buffer: Arc<Mutex<Vec<f32>>>,
+}
+
+impl Default for AudioState {
+    fn default() -> Self {
+        Self {
+            recorder: Mutex::new(None),
+            buffer: Arc::new(Mutex::new(Vec::new())),
+        }
+    }
+}
 
 /// Salud del backend: versión, plataforma y qué motores de voz hay cargados.
 #[tauri::command]
@@ -29,12 +43,15 @@ pub fn health() -> Health {
 /// Empieza a escuchar el micrófono. Emite `recording-state` y `audio-level`.
 #[tauri::command]
 pub fn start_listening(app: AppHandle, state: State<'_, AudioState>) -> Result<RecordingState, String> {
-    let mut guard = state.0.lock().map_err(|_| "El estado de audio está bloqueado".to_string())?;
+    let mut guard = state
+        .recorder
+        .lock()
+        .map_err(|_| "El estado de audio está bloqueado".to_string())?;
     if guard.is_some() {
         return Err("Ya se está escuchando".to_string())
     }
 
-    let recorder = Recorder::start(app.clone())?;
+    let recorder = Recorder::start(app.clone(), Arc::clone(&state.buffer))?;
     let info = recorder.state();
     *guard = Some(recorder);
 
@@ -42,11 +59,11 @@ pub fn start_listening(app: AppHandle, state: State<'_, AudioState>) -> Result<R
     Ok(info)
 }
 
-/// Detiene la escucha y libera el micrófono.
+/// Detiene la escucha y libera el micrófono. El audio se queda en memoria.
 #[tauri::command]
 pub fn stop_listening(app: AppHandle, state: State<'_, AudioState>) -> Result<(), String> {
     let recorder = state
-        .0
+        .recorder
         .lock()
         .map_err(|_| "El estado de audio está bloqueado".to_string())?
         .take();
@@ -64,5 +81,78 @@ pub fn stop_listening(app: AppHandle, state: State<'_, AudioState>) -> Result<()
 /// Si en este momento se está escuchando.
 #[tauri::command]
 pub fn audio_state(state: State<'_, AudioState>) -> bool {
-    state.0.lock().map(|guard| guard.is_some()).unwrap_or(false)
+    state.recorder.lock().map(|guard| guard.is_some()).unwrap_or(false)
+}
+
+/// Cuántos segundos de audio hay grabados (para mostrarlo en la interfaz).
+#[tauri::command]
+pub fn recorded_seconds(state: State<'_, AudioState>) -> f64 {
+    state
+        .buffer
+        .lock()
+        .map(|buffer| buffer.len() as f64 / SAMPLE_RATE as f64)
+        .unwrap_or(0.0)
+}
+
+/// Modelos de reconocimiento de voz disponibles para descargar.
+#[tauri::command]
+pub fn list_models(models: State<'_, ModelManager>) -> Vec<ModelInfo> {
+    models.list()
+}
+
+/// Descarga un modelo en segundo plano (con verificación SHA-256 al terminar).
+#[tauri::command]
+pub fn download_model(app: AppHandle, models: State<'_, ModelManager>, id: String) -> Result<(), String> {
+    models.download(app, &id)
+}
+
+/// Cancela una descarga en curso.
+#[tauri::command]
+pub fn cancel_download(models: State<'_, ModelManager>, id: String) -> Result<(), String> {
+    models.cancel(&id)
+}
+
+/// Marca un modelo como activo.
+#[tauri::command]
+pub fn select_model(models: State<'_, ModelManager>, id: String) -> Result<(), String> {
+    models.select(&id)
+}
+
+/// Borra un modelo descargado.
+#[tauri::command]
+pub fn delete_model(models: State<'_, ModelManager>, id: String) -> Result<(), String> {
+    models.delete(&id)
+}
+
+/// Transcribe lo último que se grabó con el modelo activo.
+#[tauri::command]
+pub async fn transcribe_last(
+    audio: State<'_, AudioState>,
+    models: State<'_, ModelManager>,
+    engine: State<'_, Arc<WhisperEngine>>,
+    language: Option<String>,
+) -> Result<Transcription, String> {
+    let path = models
+        .active_path()
+        .ok_or_else(|| "Descarga y escoge un modelo de reconocimiento de voz primero".to_string())?;
+
+    let samples = audio
+        .buffer
+        .lock()
+        .map(|buffer| buffer.clone())
+        .map_err(|_| "La grabación está ocupada".to_string())?;
+
+    // Menos de medio segundo no da para nada reconocible
+    if samples.len() < SAMPLE_RATE as usize / 2 {
+        return Err("Graba al menos medio segundo antes de transcribir".to_string())
+    }
+
+    let language = language.unwrap_or_else(|| "en".to_string());
+    // El motor se comparte con clones del Arc; la inferencia es bloqueante
+    let engine = Arc::clone(&engine);
+
+    // Se saca la inferencia del hilo principal
+    tokio::task::spawn_blocking(move || engine.transcribe(&path, &samples, &language))
+        .await
+        .map_err(|e| format!("La transcripción falló: {e}"))?
 }

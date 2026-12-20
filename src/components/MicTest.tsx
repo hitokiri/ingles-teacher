@@ -1,38 +1,69 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   EVENTS,
   onEvent,
+  recordedSeconds,
   startListening,
   stopListening,
+  transcribeLast,
   type AudioLevel,
   type RecordingState,
+  type Transcription,
+  type TurnComplete,
 } from '../lib/tauri'
 
 /**
- * Fase 0 del plan: prueba de micrófono.
- * Muestra el nivel de entrada en vivo; el audio no se graba ni se envía a ningún lado.
+ * Fase 0/1 del plan: probar el micrófono y transcribir lo grabado.
+ * El audio se queda en memoria; no se graba a disco ni se envía a ningún servicio.
  */
 export default function MicTest() {
   const [recording, setRecording] = useState(false)
   const [level, setLevel] = useState(0)
   const [info, setInfo] = useState<RecordingState | null>(null)
+  const [seconds, setSeconds] = useState(0)
+  const [transcription, setTranscription] = useState<Transcription | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [turnNote, setTurnNote] = useState<string | null>(null)
+  // El callback del VAD no debe quedarse con un `recording` viejo
+  const recordingRef = useRef(false)
 
   useEffect(() => {
     let active = true
-    let cancel: (() => void) | undefined
+    const cancels: Array<() => void> = []
 
     onEvent<AudioLevel>(EVENTS.audioLevel, (payload) => {
       if (active) setLevel(payload.level)
     }).then((unlisten) => {
-      if (active) cancel = unlisten
+      if (active) cancels.push(unlisten)
+      else unlisten()
+    })
+
+    // Fin de turno detectado por el backend: parar la escucha y dejar listo el audio
+    onEvent<TurnComplete>(EVENTS.turnComplete, async (turn) => {
+      if (!active || !recordingRef.current) return
+      recordingRef.current = false
+      setRecording(false)
+      setLevel(0)
+      setTurnNote(
+        turn.reason === 'max_duration'
+          ? 'Se alcanzó la duración máxima.'
+          : 'Hiciste una pausa: turno terminado.',
+      )
+      try {
+        await stopListening()
+        setSeconds(await recordedSeconds())
+      } catch (e) {
+        setError(text(e))
+      }
+    }).then((unlisten) => {
+      if (active) cancels.push(unlisten)
       else unlisten()
     })
 
     return () => {
       active = false
-      cancel?.()
+      cancels.forEach((cancel) => cancel())
     }
   }, [])
 
@@ -42,15 +73,33 @@ export default function MicTest() {
     try {
       if (recording) {
         await stopListening()
+        recordingRef.current = false
         setRecording(false)
         setLevel(0)
+        setSeconds(await recordedSeconds())
       } else {
+        setTranscription(null)
+        setTurnNote(null)
         setInfo(await startListening())
+        recordingRef.current = true
         setRecording(true)
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
+      setError(text(e))
+      recordingRef.current = false
       setRecording(false)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function transcribe() {
+    setError(null)
+    setBusy(true)
+    try {
+      setTranscription(await transcribeLast())
+    } catch (e) {
+      setError(text(e))
     } finally {
       setBusy(false)
     }
@@ -62,13 +111,22 @@ export default function MicTest() {
     <section className="mic-test" aria-labelledby="mic-titulo">
       <h2 id="mic-titulo">Prueba de micrófono</h2>
       <p className="hint">
-        Fase 0: captura de audio. El sonido se queda en memoria mientras escuchas; no se graba ni se
-        envía a ningún servicio.
+        Grabas, paras y se transcribe con el modelo que elijas. El audio se queda en memoria.
       </p>
 
-      <button type="button" onClick={toggle} disabled={busy} data-testid="mic-toggle">
-        {recording ? 'Detener' : 'Empezar a escuchar'}
-      </button>
+      <div className="mic-actions">
+        <button type="button" onClick={toggle} disabled={busy} data-testid="mic-toggle">
+          {recording ? 'Detener' : 'Empezar a escuchar'}
+        </button>
+        <button
+          type="button"
+          onClick={transcribe}
+          disabled={busy || recording}
+          data-testid="mic-transcribe"
+        >
+          Transcribir
+        </button>
+      </div>
 
       <div className="meter" aria-hidden="true">
         <div className="meter-fill" style={{ width: `${percent}%` }} data-testid="mic-level" />
@@ -79,7 +137,19 @@ export default function MicTest() {
       <p className="hint" data-testid="mic-info">
         {recording && info
           ? `${info.device ?? 'dispositivo'} · ${info.sample_rate ?? '?'} Hz · ${info.channels ?? '?'} canal(es)`
-          : 'Detenido'}
+          : seconds > 0
+            ? `Grabado: ${seconds.toFixed(1)} s`
+            : 'Detenido'}
+      </p>
+
+      {turnNote && (
+        <p role="status" className="hint" data-testid="turn-note">
+          {turnNote}
+        </p>
+      )}
+
+      <p className="transcription" data-testid="transcription-text">
+        {transcription?.text || 'Todavía no hay transcripción.'}
       </p>
 
       {error && (
@@ -89,4 +159,8 @@ export default function MicTest() {
       )}
     </section>
   )
+}
+
+function text(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
 }
