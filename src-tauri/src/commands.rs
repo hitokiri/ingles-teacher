@@ -9,6 +9,7 @@ use crate::audio::{
     status as audio_status, SAMPLE_RATE,
 };
 use crate::models::{ModelInfo, ModelManager};
+use crate::prosody::{self, ProsodyReport};
 use crate::pronounce::{self, PronunciationScore};
 use crate::stt::{Transcription, WhisperEngine};
 use crate::types::Health;
@@ -164,4 +165,29 @@ pub async fn transcribe_last(
 #[tauri::command]
 pub fn score_pronunciation(target: String, heard: String) -> Result<PronunciationScore, String> {
     pronounce::score(&target, &heard)
+}
+
+/// Analiza la prosodia (entonación y ritmo) de la última grabación.
+/// DSP puro sobre el PCM que ya está en memoria: sin modelos nuevos,
+/// todo offline. `words` es el conteo de palabras reconocidas (para el ritmo).
+#[tauri::command]
+pub async fn analyze_prosody(
+    audio: State<'_, AudioState>,
+    words: Option<usize>,
+) -> Result<ProsodyReport, String> {
+    let samples = audio
+        .buffer
+        .lock()
+        .map(|buffer| buffer.clone())
+        .map_err(|_| "La grabación está ocupada".to_string())?;
+
+    // Menos de medio segundo no da para juzgar entonación
+    if samples.len() < SAMPLE_RATE as usize / 2 {
+        return Err("Graba al menos medio segundo antes de analizar la prosodia".to_string());
+    }
+
+    // La autocorrelación de grabaciones largas es pesada: fuera del hilo principal
+    tauri::async_runtime::spawn_blocking(move || prosody::analyze(&samples, SAMPLE_RATE, words))
+        .await
+        .map_err(|e| format!("El análisis de prosodia falló: {e}"))
 }

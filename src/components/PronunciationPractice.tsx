@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   EVENTS,
+  analyzeProsody,
   onEvent,
   recordedSeconds,
   scorePronunciation,
@@ -8,7 +9,9 @@ import {
   stopListening,
   transcribeLast,
   type AudioLevel,
+  type Contour,
   type IssueKind,
+  type ProsodyReport,
   type PronunciationScore,
   type TurnComplete,
   type Verdict,
@@ -42,6 +45,7 @@ export default function PronunciationPractice() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<PronunciationScore | null>(null)
+  const [prosody, setProsody] = useState<ProsodyReport | null>(null)
   const [turnNote, setTurnNote] = useState<string | null>(null)
   // El callback del VAD no debe quedarse con un `recording` viejo
   const recordingRef = useRef(false)
@@ -97,6 +101,7 @@ export default function PronunciationPractice() {
         setSeconds(await recordedSeconds())
       } else {
         setResult(null)
+        setProsody(null)
         setTurnNote(null)
         await startListening()
         recordingRef.current = true
@@ -124,8 +129,23 @@ export default function PronunciationPractice() {
     }
   }
 
+  /** Prosodia de la toma: entonación y ritmo sobre el PCM en memoria. */
+  async function analyze() {
+    setError(null)
+    setBusy(true)
+    try {
+      const words = result ? result.heard.split(/\s+/).filter(Boolean).length : undefined
+      setProsody(await analyzeProsody(words))
+    } catch (e) {
+      setError(text(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const percent = Math.round(level * 100)
   const canPractice = !busy && !recording && target.trim().length > 0 && seconds > 0
+  const canAnalyze = !busy && !recording && seconds > 0
 
   return (
     <section className="pronunciation" aria-labelledby="pron-titulo">
@@ -159,6 +179,15 @@ export default function PronunciationPractice() {
         >
           Transcribir y puntuar
         </button>
+        <button
+          type="button"
+          className="btn-secondary"
+          onClick={analyze}
+          disabled={!canAnalyze}
+          data-testid="prosody-run"
+        >
+          Analizar prosodia
+        </button>
       </div>
 
       <div className="meter" aria-hidden="true">
@@ -178,6 +207,7 @@ export default function PronunciationPractice() {
       )}
 
       {result && <PronunciationResult result={result} />}
+      {prosody && <ProsodyPanel report={prosody} />}
     </section>
   )
 }
@@ -237,4 +267,76 @@ function PronunciationResult({ result }: { result: PronunciationScore }) {
 
 function text(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
+}
+
+/** Etiquetas en claro de la forma del contorno. */
+const SHAPE_LABEL: Record<Contour, string> = {
+  falling: 'bajando',
+  rising: 'subiendo',
+  flat: 'plano',
+  'no-voice': 'sin voz',
+}
+
+/**
+ * Prosodia de la última toma (Fase 2): contorno de entonación en una
+ * sparkline SVG, métricas en claro y notas de la propia grabación.
+ */
+function ProsodyPanel({ report }: { report: ProsodyReport }) {
+  return (
+    <div className="prosody" data-testid="prosody-panel">
+      <h3>Prosodia de tu grabación</h3>
+
+      {report.contour.length > 1 && (
+        <svg
+          className="prosody-chart"
+          data-testid="prosody-sparkline"
+          viewBox="0 0 300 64"
+          role="img"
+          aria-label={`Contorno de entonación: ${SHAPE_LABEL[report.contour_shape]}`}
+        >
+          <polyline points={chartPoints(report.contour)} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+        </svg>
+      )}
+
+      <ul className="prosody-metrics" data-testid="prosody-metrics">
+        {report.mean_f0 !== null && (
+          <li>
+            Tono medio: <strong>{Math.round(report.mean_f0)} Hz</strong>
+          </li>
+        )}
+        <li>
+          Forma: <strong>{SHAPE_LABEL[report.contour_shape]}</strong>
+        </li>
+        <li>
+          Voz: <strong>{Math.round(report.voiced_fraction * 100)}%</strong>
+        </li>
+        {report.words_per_minute !== null && (
+          <li>
+            Ritmo: <strong>{Math.round(report.words_per_minute)} ppm</strong>
+          </li>
+        )}
+      </ul>
+
+      {report.notes.length > 0 && (
+        <ul className="prosody-notes" data-testid="prosody-notes">
+          {report.notes.map((note, i) => (
+            <li key={i}>{note}</li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+/** Convierte el contorno [tiempo, F0] en puntos del viewBox 300x64. */
+function chartPoints(contour: [number, number][]): string {
+  const ts = contour.map((p) => p[0])
+  const fs = contour.map((p) => p[1])
+  const tMin = Math.min(...ts)
+  const tSpan = Math.max(Math.max(...ts) - tMin, 1e-6)
+  const fMin = Math.min(...fs)
+  const fSpan = Math.max(Math.max(...fs) - fMin, 1)
+  return contour
+    .map(([t, f]) => `${(((t - tMin) / tSpan) * 292 + 4).toFixed(1)},${(60 - ((f - fMin) / fSpan) * 52).toFixed(1)}`)
+    .join(' ')
 }

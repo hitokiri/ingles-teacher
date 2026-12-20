@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { invoke } from '@tauri-apps/api/core'
 import PronunciationPractice from './PronunciationPractice'
 import { mockInvoke, mockListen } from '../test-setup'
-import type { PronunciationScore } from '../lib/tauri'
+import type { ProsodyReport, PronunciationScore } from '../lib/tauri'
 
 const estadoOk = { recording: true, device: 'Micrófono', sample_rate: 48000, channels: 1 }
 
@@ -36,6 +36,18 @@ const resultado: PronunciationScore = {
   ],
 }
 
+/** Informe de prosodia simulado: contorno bajante (afirmación). */
+const prosody: ProsodyReport = {
+  voiced_fraction: 0.92,
+  mean_f0: 181,
+  f0_std: 23.5,
+  f0_range: [142, 218],
+  contour: Array.from({ length: 24 }, (_, i) => [(i / 23) * 1.4, 220 - (i / 23) * 80] as [number, number]),
+  contour_shape: 'falling',
+  words_per_minute: 128,
+  notes: ['La voz baja al final: asi se dicen las afirmaciones en ingles.'],
+}
+
 /** Dispara un evento como si lo emitiera el backend (toma la última suscripción). */
 function emitEvent(event: string, payload: unknown) {
   const calls = mockListen.mock.calls as unknown as Array<[string, (e: { payload: unknown }) => void]>
@@ -50,6 +62,7 @@ function backendOk() {
     if (cmd === 'recorded_seconds') return 1.4
     if (cmd === 'transcribe_last') return { text: 'sink', segments: [] }
     if (cmd === 'score_pronunciation') return resultado
+    if (cmd === 'analyze_prosody') return prosody
     return undefined
   })
 }
@@ -79,6 +92,8 @@ describe('PronunciationPractice', () => {
   it('sin palabra ni audio no se puede puntuar', () => {
     render(<PronunciationPractice />)
     expect(screen.getByTestId('pron-practice')).toBeDisabled()
+    // Sin toma grabada tampoco hay prosodia que analizar
+    expect(screen.getByTestId('prosody-run')).toBeDisabled()
   })
 
   it('grabar empieza la escucha y detener la deja lista', async () => {
@@ -131,6 +146,28 @@ describe('PronunciationPractice', () => {
     expect(issues).toHaveTextContent('θ')
     expect(issues).toHaveTextContent('típico en hispanohablantes')
     expect(issues).toHaveTextContent('Pon la punta de la lengua entre los dientes')
+  })
+
+  it('analiza la prosodia de la toma y muestra contorno, métricas y notas', async () => {
+    backendOk()
+    render(<PronunciationPractice />)
+    await grabarToma()
+
+    // Puntuar primero: el conteo de palabras del resultado alimenta el ritmo
+    await userEvent.click(screen.getByTestId('pron-practice'))
+    await waitFor(() => expect(screen.getByTestId('pron-score')).toBeInTheDocument())
+
+    await userEvent.click(screen.getByTestId('prosody-run'))
+
+    await waitFor(() => expect(mockInvoke).toHaveBeenCalledWith('analyze_prosody', { words: 1 }))
+    expect(screen.getByTestId('prosody-panel')).toBeInTheDocument()
+    expect(screen.getByTestId('prosody-sparkline')).toBeInTheDocument()
+    const metrics = screen.getByTestId('prosody-metrics')
+    expect(metrics).toHaveTextContent('bajando')
+    expect(metrics).toHaveTextContent('181 Hz')
+    expect(metrics).toHaveTextContent('92%')
+    expect(metrics).toHaveTextContent('128 ppm')
+    expect(screen.getByTestId('prosody-notes')).toHaveTextContent('La voz baja al final')
   })
 
   it('un fallo del backend se le muestra al usuario', async () => {

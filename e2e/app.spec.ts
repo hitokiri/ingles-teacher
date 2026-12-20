@@ -174,4 +174,26 @@ test('la práctica de pronunciación no puntúa sin palabra ni audio', async ({ 
   await page.getByTestId('pron-target').fill('think')
   // Con palabra pero sin grabación todavía, sigue deshabilitado
   await expect(practice).toBeDisabled()
+  // La prosodia tampoco tiene sobre qué analizar sin toma
+  await expect(page.getByTestId('prosody-run')).toBeDisabled()
+})
+
+test('la prosodia de la toma muestra contorno, métricas y notas', async ({ page }) => {
+  await page.goto('/')
+
+  await page.getByTestId('pron-record').click()
+  await expect(page.getByTestId('pron-record')).toHaveText('Detener')
+  await page.getByTestId('pron-record').click()
+  await expect(page.getByTestId('pron-record')).toHaveText('Grabar')
+
+  await page.getByTestId('prosody-run').click()
+
+  await expect(page.getByTestId('prosody-panel')).toBeVisible()
+  await expect(page.getByTestId('prosody-sparkline')).toBeVisible()
+  const metrics = page.getByTestId('prosody-metrics')
+  await expect(metrics).toContainText('bajando')
+  await expect(metrics).toContainText('181 Hz')
+  await expect(metrics).toContainText('92%')
+  await expect(metrics).toContainText('128 ppm')
+  await expect(page.getByTestId('prosody-notes')).toContainText('La voz baja al final')
 })

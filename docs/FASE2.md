@@ -1,0 +1,79 @@
+# FASE 2 — Decisión técnica y primer incremento (2026-12-19)
+
+Estado de `docs/PLAN.md` §6 (M8, scoring F2: alineación forzada, GOP,
+entonación). El plan pedía **decidir en F2 con medidas en mano** entre dos
+empaquetados; este documento registra las medidas tomadas en la máquina de
+desarrollo, lo que ya se implementó y la decisión para el resto.
+
+## Medidas (Apple M4 Pro, 24 GB RAM, 334 GB libres, macOS)
+
+| Medida | Valor | Fuente |
+|---|---|---|
+| Python del sistema | 3.14.7 (homebrew), sin torch | `python3 --version` |
+| Wheel de torch para cp314 macOS arm64 | existe en torch 2.16.0 (125 MB) | API de PyPI |
+| Repo HF `facebook/mms-fa-300m` | HTTP 401 (gated/renombrado): el modelo MMS-FA se obtiene vía pipeline de torchaudio o descarga manual | API de HF |
+| Timestamps que ya da whisper-rs | por segmento (frase), no por fonema | `src-tauri/src/stt/mod.rs` |
+| RAM/disco | sobran para cualquiera de las dos opciones | `sysctl` / `df` |
+
+Lectura honesta: la opción (a) *sidecar Python* es técnicamente viable
+(hay wheel cp314), pero exige empaquetar un runtime Python de 300 MB+ dentro
+del `.app` (fricción de firma/notarización, protocolo de dos procesos) y
+queda atada a wheels que nacen y mueren por versión de Python. La opción
+(b) *ONNX + onnxruntime-rs* mantiene un solo binario y el export a ONNX es
+un paso offline y único en la máquina de desarrollo.
+
+## Decisión
+
+**Opción (b): export a ONNX y ejecución en Rust con onnxruntime-rs**, para
+la alineación forzada fonema a fonema y el GOP. Razones:
+
+1. Un solo binario; sin runtime Python empaquetado ni sidecar.
+2. El export (wav2vec2 MMS-FA → ONNX) se hace una vez, offline, fuera de la
+   app; el runtime pesa unos pocos MB y corre en Metal/CoreML.
+3. La segmentación CTC contra el inventario fonético del diccionario CMU
+   (que ya está incrustado) son ~150 líneas de Rust; el GOP sale de los
+   posteriors por fonema (fonema esperado vs segundo lugar) sin Kaldi.
+4. Mientras tanto, los token probabilities que ya expone whisper-rs permiten
+   un GOP ligero de respaldo sin esperar el modelo.
+
+Azure Speech Pronunciation Assessment queda como opción comercial
+explícita y desactivada por defecto (requiere red y llave aparte;
+`docs/SEGURIDAD.md`).
+
+## Incremento entregado en esta sesión (F2 sin modelo nuevo)
+
+La entonación y el ritmo **no** necesitan un modelo de reconocimiento: se
+miden con DSP puro sobre el PCM que ya vive en memoria.
+
+- `src-tauri/src/prosody/mod.rs`:
+  - F0 por autocorrelación normalizada por cuadro (50 ms / hop 10 ms), con
+    **quitar de la media (DC)** antes de correlacionar — sin eso, un offset
+    de DC correlaciona "perfecto" en todo lag y disfraza ruido de voz
+    (regresión con prueba propia) — e interpolación parabólica del pico.
+  - Forma del contorno (subiendo / bajando / plano) por regresión lineal
+    mínima cuadráticas; proporción de voz; ritmo en palabras por minuto de
+    voz.
+  - 8 pruebas unitarias con señales sintéticas (senos, barridos, ruido
+    determinista, silencio, DC): nada depende de grabaciones humanas.
+- Comando `analyze_prosody` (async, `spawn_blocking`; el audio se clona de
+  `AudioState.buffer`, solo memoria).
+- UI en "Practicar pronunciación": botón *Analizar prosodia*, sparkline SVG
+  del contorno, métricas en claro (tono medio, forma, % de voz, ritmo) y
+  notas en español. Pruebas unitaria y e2e incluidas.
+
+## Límites honestos de lo entregado
+
+- El F0 es autocorrelación por cuadro: en mezclas voz/soplido puede haber
+  errores de octava; la forma del contorno es una tendencia lineal global.
+- El patrón de acento *por sílaba* (cuál sílaba lleva el golpe) exige la
+  alineación fonema a fonema: es justo el pendiente que decide esta
+  sección, no algo que esta capa pueda inventar.
+
+## Pasos siguientes (orden acordado)
+
+1. Script de export (dev, offline): wav2vec2 MMS-FA(en) → ONNX.
+2. Módulo `src-tauri/src/align/`: segmentación CTC + Viterbi sobre el
+   inventario CMU; tiempos y posterior por fonema.
+3. GOP casero desde los posterior (esperado vs segundo lugar).
+4. Integrar en `score_pronunciation`: precisión fonema a fonema + timing,
+   y calibrar umbrales con el golden set de PLAN §5.7.

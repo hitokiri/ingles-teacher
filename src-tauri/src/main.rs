@@ -3,6 +3,7 @@
 mod audio;
 mod commands;
 mod models;
+mod prosody;
 mod pronounce;
 mod stt;
 mod types;
@@ -59,6 +60,7 @@ fn main() {
             commands::delete_model,
             commands::transcribe_last,
             commands::score_pronunciation,
+            commands::analyze_prosody,
         ])
         .build(tauri::generate_context!())
         .expect("error while running tauri application")

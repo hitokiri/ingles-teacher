@@ -139,6 +139,28 @@ export interface PronunciationScore {
   issues: PhonemeIssue[]
 }
 
+/** Forma del contorno de entonación de una grabación. */
+export type Contour = 'falling' | 'rising' | 'flat' | 'no-voice'
+
+/** Informe de prosodia (entonación y ritmo) de una grabación. */
+export interface ProsodyReport {
+  /** Fracción de cuadros con voz (0..1) */
+  voiced_fraction: number
+  /** Tono fundamental medio en Hz */
+  mean_f0: number | null
+  /** Desviación típica del F0 en Hz */
+  f0_std: number | null
+  /** Rango p10..p90 del F0 en Hz */
+  f0_range: [number, number] | null
+  /** Contorno muestreado como [tiempo en s, F0 en Hz] para la gráfica */
+  contour: [number, number][]
+  contour_shape: Contour
+  /** Palabras por minuto de voz */
+  words_per_minute: number | null
+  /** Comentarios en claro (máximo 3) */
+  notes: string[]
+}
+
 /** Nombres de los eventos que emite el backend. */
 export const EVENTS = {
   audioLevel: 'audio-level',
@@ -206,6 +228,11 @@ export async function transcribeLast(language?: string): Promise<Transcription> 
 /** Puntúa la pronunciación comparando el objetivo con lo reconocido. */
 export async function scorePronunciation(target: string, heard: string): Promise<PronunciationScore> {
   return invoke<PronunciationScore>('score_pronunciation', { target, heard })
+}
+
+/** Analiza la prosodia (entonación y ritmo) de la última grabación. */
+export async function analyzeProsody(words?: number): Promise<ProsodyReport> {
+  return invoke<ProsodyReport>('analyze_prosody', { words: words ?? null })
 }
 
 /** Suscripcion a un evento del backend; devuelve la funcion para cancelarla. */

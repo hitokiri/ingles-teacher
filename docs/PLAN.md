@@ -50,7 +50,7 @@ Principios de diseño:
 | M5 | **Vocabulario + SRS** | Palabras nuevas, repaso espaciado (FSRS), contexto de uso | 🟠 P1 |
 | M6 | **Diccionario offline** | Búsqueda, definición, IPA, audio, ejemplos | 🟠 P1 |
 | M7 | **Juegos** | Matching palabra↔imagen, oración↔acción, anagramas, armar diálogos | 🟡 P2 |
-| M8 | **Scoring F2 (alineación forzada)** | Fonemas exactos, GOP, entonación | 🟡 P2 |
+| M8 | **Scoring F2 (alineación forzada)** | Fonemas exactos, GOP, entonación. Entonación/ritmo vía DSP entregado (2026-12-19, `prosody/`); alineación+GOP pendientes con decisión en `docs/FASE2.md` | 🟡 P2 |
 | M9 | **Progreso / perfiles** | Historial de errores por fonema, nivel CEFR, estadísticas | 🟡 P2 |
 | M10 | **Modo nube opcional** | Usar `OPENAI_API_KEY` para STT/LLM si el usuario lo activa | ⚪ P3 |
 

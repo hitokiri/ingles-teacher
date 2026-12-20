@@ -221,6 +221,28 @@ const mockInvoke = (cmd, args) => {
       })
     }
 
+    case 'analyze_prosody': {
+      // Espejo del contrato Rust (prosody/mod.rs), determinista:
+      // contorno bajante (entonacion de afirmacion)
+      const contour = Array.from({ length: 24 }, (_, i) => [
+        Number(((i / 23) * 1.4).toFixed(2)),
+        Number((220 - (i / 23) * 80).toFixed(1)),
+      ])
+      return Promise.resolve({
+        voiced_fraction: 0.92,
+        mean_f0: 181,
+        f0_std: 23.5,
+        f0_range: [142, 218],
+        contour,
+        contour_shape: 'falling',
+        words_per_minute: 128,
+        notes: [
+          'La voz baja al final: asi se dicen las afirmaciones en ingles.',
+          'Ritmo: 128 palabras por minuto de voz.',
+        ],
+      })
+    }
+
     // La API JS de eventos usa estos comandos internos
     case 'plugin:event|listen':
       return Promise.resolve(subscribe(args.event, args.handler))
