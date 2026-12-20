@@ -29,6 +29,7 @@ sha2 = "0.10"
 tokio = { version = "1", features = ["rt-multi-thread"] }
 # El audio de la propia toma viaja al webview en base64 (solo memoria)
 base64 = "0.22"
+ort = "2.0.0-rc.15"
 
 [features]
 # En produccion la app sirve el frontend empaquetado; `tauri dev` usa el devUrl.

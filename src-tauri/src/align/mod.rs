@@ -8,15 +8,13 @@
 //!
 //! Es cálculo puro sobre matrices ya obtenidas: no depende del modelo, así
 //! que se prueba con señales sintéticas deterministas (mismo espíritu que
-//! `prosody/`). La integración con onnxruntime-rs llega después.
+//! `prosody/`). El grafo ONNX y su carga viven en el submódulo [`engine`].
 
-// El consumidor (el comando que corre el modelo ONNX) llega con la
-// integración de F2; mientras tanto el módulo vive en sus pruebas.
-// Mismo patrón que audio/mod.rs durante el spike.
-#![allow(dead_code)]
+pub mod engine;
 
-/// Un fonema alineado: intervalo en milisegundos y calidad de pronunciación.
-#[derive(Debug, Clone, PartialEq)]
+/// Un carácter (o fonema) alineado: intervalo en milisegundos y calidad de
+/// pronunciación.
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
 pub struct PhoneSpan {
     /// Etiqueta del fonema (índice en el inventario del modelo).
     pub label: usize,
@@ -38,7 +36,33 @@ pub struct PhoneSpan {
 ///
 /// `blank` es el índice del blanco; `ms_per_frame` convierte cuadros a ms.
 /// Si la versión mejor no usa ningún fonema objetivo, devuelve vacío.
+///
+/// Fusiona etiquetas repetidas consecutivas ("buffer" en un tramo): para
+/// eso está pensado el uso por fonemas. La alineación carácter a carácter
+/// (el motor ONNX) usa [`segment_chars`], que no fusiona.
+///
+/// De momento solo la usan sus pruebas: el consumidor por fonemas es el
+/// paso 4 del plan (llevar la alineación a `score_pronunciation`).
+#[allow(dead_code)]
 pub fn segment(emissions: &[Vec<f32>], target: &[usize], blank: usize, ms_per_frame: f32) -> Vec<PhoneSpan> {
+    segment_with(emissions, target, blank, ms_per_frame, true)
+}
+
+/// Variante carácter a carácter: cada carácter del objetivo produce su
+/// propio tramo, sin fusionar repetidas ("ll" son dos tramos). La ruta CTC
+/// garantiza que cada carácter ocupa al menos un cuadro, así que la
+/// longitud coincide exactamente con la del objetivo.
+pub fn segment_chars(emissions: &[Vec<f32>], target: &[usize], blank: usize, ms_per_frame: f32) -> Vec<PhoneSpan> {
+    segment_with(emissions, target, blank, ms_per_frame, false)
+}
+
+fn segment_with(
+    emissions: &[Vec<f32>],
+    target: &[usize],
+    blank: usize,
+    ms_per_frame: f32,
+    merge: bool,
+) -> Vec<PhoneSpan> {
     if emissions.is_empty() || target.is_empty() {
         return Vec::new();
     }
@@ -105,7 +129,7 @@ pub fn segment(emissions: &[Vec<f32>], target: &[usize], blank: usize, ms_per_fr
         if t == frames || path[t] != path[start] {
             let state = path[start];
             // Solo los estados pares son fonemas; los impares son blancos
-            if state % 2 == 0 {
+            if state.is_multiple_of(2) {
                 chunks.push((expanded[state], start, t));
             }
             start = t;
@@ -118,7 +142,7 @@ pub fn segment(emissions: &[Vec<f32>], target: &[usize], blank: usize, ms_per_fr
     for (label, from, to) in chunks {
         let gop = gop_over(emissions, from, to, label);
         match merged.last_mut() {
-            Some(last) if last.0 == label => {
+            Some(last) if merge && last.0 == label => {
                 let antes = (last.2 - last.1) as f32; // cuadros de la parte anterior
                 let ahora = (to - from) as f32;
                 let total = antes + ahora;
@@ -149,8 +173,7 @@ fn gop_over(emissions: &[Vec<f32>], from: usize, to: usize, label: usize) -> f32
     // se acumula desde 0 y se lleva la cuenta de si hubo alguna alternativa.
     let mut best_alt = 0.0f32;
     let mut any_alt = false;
-    for t in from..to {
-        let row = &emissions[t];
+    for row in &emissions[from..to] {
         expected += row[label];
         let mut alt = f32::NEG_INFINITY;
         for (i, &p) in row.iter().enumerate() {
@@ -284,6 +307,27 @@ mod tests {
         // Valores exactos del escenario: esperado -0.1; alternativa -2.5 (limpia) o -0.2 (ruidosa)
         assert!((gop_clean - 2.4).abs() < 1e-4, "GOP limpio {gop_clean} debía ser 2.4");
         assert!((gop_noisy - 0.1).abs() < 1e-4, "GOP ruidoso {gop_noisy} debía ser 0.1");
+    }
+
+    #[test]
+    fn segment_chars_no_fusiona_repetidas() {
+        // "buffer" carácter a carácter: las dos efes son dos tramos, no uno
+        let mut frames = Vec::new();
+        for _ in 0..3 {
+            frames.push((0, 2));
+        }
+        frames.push((0, 0)); // el blanco que separa los dos tramos
+        for _ in 0..3 {
+            frames.push((0, 2));
+        }
+        let emissions = synthetic(&frames);
+
+        let spans = segment_chars(&emissions, &[2, 2], 0, 20.0);
+        assert_eq!(spans.len(), 2);
+        assert!(spans.iter().all(|s| s.label == 2));
+        assert!(spans[0].end_ms <= spans[1].start_ms);
+        // Cada tramo conserva su GOP propio
+        assert!(spans.iter().all(|s| s.gop.is_finite()));
     }
 
     #[test]

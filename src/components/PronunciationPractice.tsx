@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   EVENTS,
+  alignPronunciation,
   analyzeProsody,
+  getAlignmentStatus,
   getLastRecordingWav,
   onEvent,
   recordedSeconds,
@@ -10,6 +12,8 @@ import {
   startListening,
   stopListening,
   transcribeLast,
+  type Alignment,
+  type AlignmentStatus,
   type AudioLevel,
   type Contour,
   type IssueKind,
@@ -52,9 +56,30 @@ export default function PronunciationPractice() {
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<PronunciationScore | null>(null)
   const [prosody, setProsody] = useState<ProsodyReport | null>(null)
+  const [alignment, setAlignment] = useState<Alignment | null>(null)
+  // null mientras se consulta: sin respuesta no se supone nada malo
+  const [alignStatus, setAlignStatus] = useState<AlignmentStatus | null>(null)
   const [turnNote, setTurnNote] = useState<string | null>(null)
   // El callback del VAD no debe quedarse con un `recording` viejo
   const recordingRef = useRef(false)
+
+  // El modelo de alineación es opcional (pesos CC-BY-NC, instalación manual):
+  // se pregunta al abrir para avisar a tiempo y no fallar con un error raro
+  useEffect(() => {
+    let active = true
+    getAlignmentStatus()
+      .then((status) => {
+        // Un backend que no responde (pruebas, caídas) no es "modelo
+        // faltante": solo se registra una respuesta real
+        if (active && status) setAlignStatus(status)
+      })
+      .catch(() => {
+        /* sin estado: el botón queda habilitado y el backend responde */
+      })
+    return () => {
+      active = false
+    }
+  }, [])
 
   useEffect(() => {
     let active = true
@@ -108,6 +133,7 @@ export default function PronunciationPractice() {
       } else {
         setResult(null)
         setProsody(null)
+        setAlignment(null)
         setTurnNote(null)
         await startListening(loadSettings().inputDevice)
         recordingRef.current = true
@@ -149,9 +175,24 @@ export default function PronunciationPractice() {
     }
   }
 
+  /** Alineación forzada (MMS-FA, local): tiempos y calidad por letra. */
+  async function align() {
+    setError(null)
+    setBusy(true)
+    try {
+      setAlignment(await alignPronunciation(target.trim()))
+    } catch (e) {
+      setError(text(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const percent = Math.round(level * 100)
   const canPractice = !busy && !recording && target.trim().length > 0 && seconds > 0
   const canAnalyze = !busy && !recording && seconds > 0
+  const modelMissing = alignStatus !== null && !alignStatus.available
+  const canAlign = canPractice && !modelMissing
   // El botón deshabilitado explica por qué (nunca un candado mudo)
   const practiceTitle =
     target.trim().length === 0
@@ -160,6 +201,13 @@ export default function PronunciationPractice() {
         ? 'Graba algo primero'
         : undefined
   const prosodyTitle = seconds === 0 ? 'Graba algo primero' : undefined
+  const alignTitle = modelMissing
+    ? 'Falta el modelo de alineación (ver el aviso debajo)'
+    : target.trim().length === 0
+      ? 'Escribe una palabra objetivo para alinear'
+      : seconds === 0
+        ? 'Graba algo primero'
+        : undefined
 
   return (
     <section className="pronunciation" aria-labelledby="pron-titulo">
@@ -236,7 +284,25 @@ export default function PronunciationPractice() {
         >
           Analizar prosodia
         </button>
+        <button
+          type="button"
+          className="btn-secondary"
+          onClick={align}
+          disabled={!canAlign}
+          title={alignTitle}
+          data-testid="align-run"
+        >
+          Alinear sonido
+        </button>
       </div>
+
+      {modelMissing && (
+        <p className="hint" data-testid="align-model-missing">
+          Falta el modelo de alineación forzada: copia <code>mms-fa.onnx</code> y{' '}
+          <code>mms-fa-labels.json</code> en {alignStatus?.dir} (pesos CC-BY-NC de Meta; ver
+          docs/FASE2.md para exportarlo).
+        </p>
+      )}
 
       <p className="hint" data-testid="pron-recording-state">
         {recording ? 'Grabando…' : seconds > 0 ? `Grabado: ${seconds.toFixed(1)} s` : 'Sin grabación todavía'}
@@ -260,6 +326,7 @@ export default function PronunciationPractice() {
 
       {result && <PronunciationResult result={result} onError={setError} />}
       {prosody && <ProsodyPanel report={prosody} />}
+      {alignment && <AlignmentPanel alignment={alignment} />}
     </section>
   )
 }
@@ -487,4 +554,50 @@ function chartPoints(contour: [number, number][]): string {
   return contour
     .map(([t, f]) => `${(((t - tMin) / tSpan) * 292 + 4).toFixed(1)},${(60 - ((f - fMin) / fSpan) * 52).toFixed(1)}`)
     .join(' ')
+}
+
+/**
+ * GOP por debajo de esto: la letra quedó lejos de lo que el modelo
+ * espera oírla (escala log: 0 = idéntica, muy negativo = no se le parece).
+ */
+const WEAK_GOP = -4
+
+/**
+ * Alineación forzada carácter a carácter (Fase 2, MMS-FA local): cada
+ * letra con su intervalo y una marca cuando el modelo apenas la sostiene.
+ * Los tramos son un prefijo de `chars`; la cola que falta se explica.
+ */
+function AlignmentPanel({ alignment }: { alignment: Alignment }) {
+  const missing = alignment.chars.slice(alignment.spans.length)
+  const weak = alignment.spans.filter((span) => span.gop < WEAK_GOP).length
+
+  return (
+    <div className="alignment" data-testid="alignment-panel">
+      <h3>Letra a letra</h3>
+      <ul className="alignment-chars" data-testid="alignment-chars">
+        {alignment.spans.map((span, i) => (
+          <li
+            key={i}
+            className={span.gop < WEAK_GOP ? 'weak' : undefined}
+            data-testid={`align-char-${i}`}
+            title={`${span.start_ms}–${span.end_ms} ms`}
+          >
+            {alignment.chars[i]}
+          </li>
+        ))}
+      </ul>
+      {weak > 0 && (
+        <p className="hint" data-testid="alignment-weak">
+          {weak === 1 ? 'Una letra sonó lejos' : `${weak} letras sonaron lejos`} de lo esperado (
+          marcadas). Repítelas con más aire y claridad.
+        </p>
+      )}
+      {missing.length > 0 && (
+        <p className="hint" data-testid="alignment-missing">
+          El modelo no sostuvo «{missing.join('')}»: di la palabra más larga o deja un poquito
+          más de voz al final.
+        </p>
+      )}
+    </div>
+  )
 }

@@ -10,8 +10,9 @@ mod stt;
 mod tts;
 mod types;
 
+use align::engine::Aligner;
 use commands::AudioState;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use tauri::{Manager, RunEvent};
 
 fn main() {
@@ -29,6 +30,8 @@ fn main() {
         .plugin(tauri_plugin_store::Builder::new().build())
         .manage(AudioState::default())
         .manage(Arc::new(stt::WhisperEngine::new()))
+        // El alineador forzada se carga perezoso y queda cacheado aquí
+        .manage(Mutex::<Option<Arc<Aligner>>>::new(None))
         .setup(|app| {
             // Los modelos (whisper, LLM, voces) viven en <app_data_dir>/models
             let models_dir = app
@@ -63,6 +66,8 @@ fn main() {
             commands::delete_model,
             commands::transcribe_last,
             commands::score_pronunciation,
+            commands::alignment_status,
+            commands::align_pronunciation,
             commands::analyze_prosody,
             commands::speak_reference,
             commands::list_tts_voices,

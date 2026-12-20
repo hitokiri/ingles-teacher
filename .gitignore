@@ -24,3 +24,5 @@ instaladores/
 # Herramientas locales
 .claude/
 .opencode/
+# Artefacto de TypeScript
+tsconfig.tsbuildinfo

@@ -197,6 +197,72 @@ pub fn score_pronunciation(target: String, heard: String) -> Result<Pronunciatio
     pronounce::score(&target, &heard)
 }
 
+/// Estado del modelo de alineación forzada para la interfaz: si está
+/// instalado y dónde, para mostrar el aviso de instalación a tiempo.
+#[derive(serde::Serialize)]
+pub struct AlignmentStatus {
+    pub available: bool,
+    pub dir: String,
+}
+
+/// Si el modelo de alineación (wav2vec2 MMS-FA) está en la carpeta de modelos.
+#[tauri::command]
+pub fn alignment_status(models: State<'_, ModelManager>) -> AlignmentStatus {
+    let dir = models.dir();
+    AlignmentStatus {
+        available: crate::align::engine::Aligner::is_available(dir),
+        dir: dir.display().to_string(),
+    }
+}
+
+/// Alinea la última grabación con el texto objetivo carácter a carácter
+/// (MMS-FA): tiempos y GOP por carácter. El modelo se carga una vez y
+/// queda cacheado; si no está instalado, el error dice dónde colocarlo.
+#[tauri::command]
+pub async fn align_pronunciation(
+    target: String,
+    audio: State<'_, AudioState>,
+    models: State<'_, ModelManager>,
+    align: State<'_, Mutex<Option<Arc<crate::align::engine::Aligner>>>>,
+) -> Result<crate::align::engine::Alignment, String> {
+    let samples = audio
+        .buffer
+        .lock()
+        .map(|buffer| buffer.clone())
+        .map_err(|_| "La grabación está ocupada".to_string())?;
+
+    // Menos de medio segundo no alcanza para ver letras sueltas
+    if samples.len() < SAMPLE_RATE as usize / 2 {
+        return Err("Graba al menos medio segundo antes de alinear".to_string());
+    }
+
+    let dir = models.dir().to_path_buf();
+    let cached = align.lock().ok().and_then(|mut guard| guard.take());
+
+    // Cargar el grafo de 1.2 GB y correrlo es pesado: fuera del hilo principal
+    let (result, aligner) = tauri::async_runtime::spawn_blocking(move || {
+        let loaded = match cached {
+            Some(aligner) => Ok(aligner),
+            None => crate::align::engine::Aligner::load(&dir).map(Arc::new),
+        };
+        match loaded {
+            Ok(aligner) => {
+                let result = aligner.align(&samples, &target);
+                (result, Some(aligner))
+            }
+            Err(e) => (Err(e), None),
+        }
+    })
+    .await
+    .map_err(|e| format!("La alineación falló: {e}"))?;
+
+    // El modelo se queda cacheado para el siguiente análisis
+    if let (Some(aligner), Ok(mut guard)) = (aligner, align.lock()) {
+        *guard = Some(aligner);
+    }
+    result
+}
+
 /// Analiza la prosodia (entonación y ritmo) de la última grabación.
 /// DSP puro sobre el PCM que ya está en memoria: sin modelos nuevos,
 /// todo offline. `words` es el conteo de palabras reconocidas (para el ritmo).

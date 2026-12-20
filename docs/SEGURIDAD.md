@@ -72,6 +72,8 @@ portapapeles ni enlaces. Los comandos propios no requieren permisos extra.
 | `transcribe_last` | transcribe la última toma | ninguno: audio solo en memoria |
 | `score_pronunciation` | compara fonemas objetivo vs oído | ninguno (cálculo puro) |
 | `analyze_prosody` | entonación y ritmo de la última toma | ninguno (cálculo puro en memoria) |
+| `alignment_status` | si el modelo de alineación está instalado y dónde | ninguno (solo lectura del directorio de modelos) |
+| `align_pronunciation` | alinea la última toma con el objetivo, letra a letra (MMS-FA local) | ninguno: audio solo en memoria; el grafo (1.2 GB) lo coloca el usuario a mano, la app nunca lo descarga |
 | `speak_reference` | pronuncia la palabra modelo con la síntesis local | bajo: ejecuta `/usr/bin/say` con texto saneado y voz/ritmo validados contra la lista del sistema (sin shell, sin red) |
 | `list_tts_voices` | voces inglesas del sistema para la configuración | ninguno (lee `say -v ?`, solo lectura) |
 | `get_last_recording` | la última toma como WAV en base64 | ninguno: solo memoria, sin disco |

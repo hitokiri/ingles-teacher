@@ -285,6 +285,26 @@ const mockInvoke = (cmd, args) => {
       })
     }
 
+    case 'alignment_status': {
+      // El modelo de alineación se da por instalado en las pruebas e2e
+      return Promise.resolve({ available: true, dir: '/modelos/e2e' })
+    }
+
+    case 'align_pronunciation': {
+      // Espejo del contrato Rust (align/engine.rs): los tramos son un
+      // prefijo de chars; la «k» queda fuera y la «i» suena lejos
+      const target: string = String(args.target ?? '')
+      const chars = [...target.toLowerCase()].filter((c) => /[a-z]/.test(c))
+      const spans = chars.slice(0, Math.max(chars.length - 1, 0)).map((c, i) => ({
+        label: c.charCodeAt(0),
+        start_ms: 40 + i * 80,
+        end_ms: 40 + (i + 1) * 80,
+        // La «i» (tercera letra) suena lejos de lo esperado
+        gop: c === 'i' ? -5.2 : -0.6,
+      }))
+      return Promise.resolve({ chars, spans })
+    }
+
     // La API JS de eventos usa estos comandos internos
     case 'plugin:event|listen':
       return Promise.resolve(subscribe(args.event, args.handler))

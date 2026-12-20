@@ -246,6 +246,41 @@ export async function analyzeProsody(words?: number): Promise<ProsodyReport> {
   return invoke<ProsodyReport>('analyze_prosody', { words: words ?? null })
 }
 
+/** Estado del modelo de alineación forzada (si está instalado y dónde). */
+export interface AlignmentStatus {
+  available: boolean
+  dir: string
+}
+
+/** Un carácter alineado: etiqueta, intervalo en ms y calidad deGOP. */
+export interface AlignedChar {
+  /** Etiqueta alineada (la letra del texto) */
+  label: number
+  start_ms: number
+  end_ms: number
+  /** Goodness of Pronunciation: más bajo = menos parecido al modelo */
+  gop: number
+}
+
+/** Resultado de la alineación forzada carácter a carácter. */
+export interface Alignment {
+  /** Letras que se intentaron alinear, en orden */
+  chars: string[]
+  /** Tramos alineados: un PREFIJO de `chars` (el modelo puede perder
+   *  letras finales en clips cortos) */
+  spans: AlignedChar[]
+}
+
+/** Si el modelo de alineación está en la carpeta de modelos. */
+export async function getAlignmentStatus(): Promise<AlignmentStatus> {
+  return invoke<AlignmentStatus>('alignment_status')
+}
+
+/** Alinea la última grabación con el texto objetivo (MMS-FA, local). */
+export async function alignPronunciation(target: string): Promise<Alignment> {
+  return invoke<Alignment>('align_pronunciation', { target })
+}
+
 /** Pronuncia la palabra modelo con la síntesis local del sistema (sin red). */
 export async function speakReference(text: string, voice?: string | null, rate?: number): Promise<void> {
   return invoke<void>('speak_reference', { text, voice: voice ?? null, rate: rate ?? null })

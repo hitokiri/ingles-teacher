@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { invoke } from '@tauri-apps/api/core'
 import PronunciationPractice from './PronunciationPractice'
 import { mockInvoke, mockListen } from '../test-setup'
-import type { ProsodyReport, PronunciationScore } from '../lib/tauri'
+import type { Alignment, ProsodyReport, PronunciationScore } from '../lib/tauri'
 import { WORD_BANK } from '../lib/wordbank'
 
 const estadoOk = { recording: true, device: 'Micrófono', sample_rate: 48000, channels: 1 }
@@ -83,6 +83,17 @@ function emitEvent(event: string, payload: unknown) {
   handler?.({ payload })
 }
 
+/** Alineación simulada: la «i» suena lejos y falta la «k». */
+const alignment: Alignment = {
+  chars: ['t', 'h', 'i', 'n', 'k'],
+  spans: [
+    { label: 20, start_ms: 40, end_ms: 90, gop: -0.5 },
+    { label: 8, start_ms: 90, end_ms: 180, gop: -0.8 },
+    { label: 9, start_ms: 180, end_ms: 260, gop: -5.2 },
+    { label: 14, start_ms: 260, end_ms: 340, gop: -0.4 },
+  ],
+}
+
 /** Backend simulado: graba 1.4 s y "escucha" sink. */
 function backendOk() {
   vi.mocked(invoke).mockImplementation(async (cmd: string) => {
@@ -149,6 +160,48 @@ describe('PronunciationPractice', () => {
     expect(screen.getByTestId('pron-practice')).toBeDisabled()
     // Sin toma grabada tampoco hay prosodia que analizar
     expect(screen.getByTestId('prosody-run')).toBeDisabled()
+    expect(screen.getByTestId('align-run')).toBeDisabled()
+  })
+
+  it('si falta el modelo de alineación lo explica y no ofrece alinear', async () => {
+    vi.mocked(invoke).mockImplementation(async (cmd: string) => {
+      if (cmd === 'alignment_status') return { available: false, dir: '/Modelos' }
+      return undefined
+    })
+    render(<PronunciationPractice />)
+
+    await waitFor(() => expect(screen.getByTestId('align-model-missing')).toBeInTheDocument())
+    expect(screen.getByTestId('align-model-missing')).toHaveTextContent('/Modelos')
+    expect(screen.getByTestId('align-model-missing')).toHaveTextContent('mms-fa.onnx')
+    expect(screen.getByTestId('align-run')).toBeDisabled()
+  })
+
+  it('aline la toma letra a letra y marca las letras flojas y las que faltan', async () => {
+    vi.mocked(invoke).mockImplementation(async (cmd: string) => {
+      if (cmd === 'start_listening') return estadoOk
+      if (cmd === 'recorded_seconds') return 1.4
+      if (cmd === 'alignment_status') return { available: true, dir: '/Modelos' }
+      if (cmd === 'align_pronunciation') return alignment
+      return undefined
+    })
+
+    render(<PronunciationPractice />)
+    await grabarToma()
+
+    await userEvent.click(screen.getByTestId('align-run'))
+
+    await waitFor(() =>
+      expect(mockInvoke).toHaveBeenCalledWith('align_pronunciation', { target: 'think' }),
+    )
+    expect(screen.getByTestId('alignment-panel')).toBeInTheDocument()
+    // Las cuatro letras alineadas, en orden
+    const chars = screen.getAllByTestId(/^align-char-/)
+    expect(chars.map((node) => node.textContent)).toEqual(['t', 'h', 'i', 'n'])
+    // La «i» (gop -5.2) queda marcada como floja
+    expect(chars[2]).toHaveClass('weak')
+    expect(screen.getByTestId('alignment-weak')).toHaveTextContent('Una letra sonó lejos')
+    // La cola que el modelo no sostuvo se explica
+    expect(screen.getByTestId('alignment-missing')).toHaveTextContent('k')
   })
 
   it('grabar empieza la escucha y detener la deja lista', async () => {

@@ -210,7 +210,9 @@ test('la práctica de pronunciación no puntúa sin palabra ni audio', async ({ 
   await expect(practice).toBeDisabled()
   // Sin toma grabada tampoco hay prosodia que analizar
   await expect(page.getByTestId('prosody-run')).toBeDisabled()
-  // Y el estado de grabación se ve: nunca un botón candado sin explicación
+  // Y sin toma grabada tampoco hay nada que alinear
+  await expect(page.getByTestId('align-run')).toBeDisabled()
+  // El estado de grabación se ve: nunca un botón candado sin explicación
   await expect(page.getByTestId('pron-recording-state')).toHaveText('Sin grabación todavía')
 })
 
@@ -232,6 +234,27 @@ test('la prosodia de la toma muestra contorno, métricas y notas', async ({ page
   await expect(metrics).toContainText('92%')
   await expect(metrics).toContainText('128 ppm')
   await expect(page.getByTestId('prosody-notes')).toContainText('La voz baja al final')
+})
+
+test('la alineación letra a letra marca las flojas y la cola que falta', async ({ page }) => {
+  await page.goto('/')
+
+  await page.getByTestId('pron-target').fill('think')
+  await page.getByTestId('pron-record').click()
+  await expect(page.getByTestId('pron-record')).toHaveText('Detener')
+  await page.getByTestId('pron-record').click()
+  await expect(page.getByTestId('pron-record')).toHaveText('Grabar')
+
+  await page.getByTestId('align-run').click()
+
+  await expect(page.getByTestId('alignment-panel')).toBeVisible()
+  // El mock alinea t-h-i-n y deja la k fuera; la i suena lejos
+  await expect(page.getByTestId('alignment-chars')).toContainText('think'.slice(0, 4))
+  const chars = page.locator('[data-testid^="align-char-"]')
+  await expect(chars).toHaveCount(4)
+  await expect(chars.nth(2)).toHaveClass('weak')
+  await expect(page.getByTestId('alignment-weak')).toContainText('Una letra sonó lejos')
+  await expect(page.getByTestId('alignment-missing')).toContainText('k')
 })
 
 test('en veredicto de fallo se ofrece escuchar el modelo y la propia toma', async ({ page }) => {

@@ -115,3 +115,55 @@ El paso 1 de la lista quedó ejecutado en la máquina de desarrollo:
 
 Siguiente: paso 2, módulo `align/` (segmentación CTC + Viterbi) con
 onnxruntime-rs.
+
+## Actualización: la integración ONNX quedó en Rust
+
+### Corrección honesta del inventario
+
+El plan (§6) y las secciones de arriba asumían que MMS-FA alinearía contra
+el **inventario fonético CMU**. Al exportar, el inventario real resultó ser
+**por carácter** (uroman, 29 etiquetas: letras, apóstrofo, `-` de blanco y
+`*` al final — nada de fonemas). Consecuencias:
+
+- La alineación forzada es **letra a letra**, no fonema a fonema: los
+  tiempos y el GOP que da el modelo son por carácter.
+- El diccionario CMU incrustado sigue donde está: `score_pronunciation`
+  compara **fonemas** (IPA, confusiones es→en) y no cambia.
+- El pendiente «patrón de acento por sílaba» sigue pendiente: tiempos por
+  letra aproximán, pero no sustituyen, la sílaba fonética.
+
+### Qué se implementó
+
+- `src-tauri/src/align/mod.rs`: segmentación CTC (Viterbi sobre la expansión
+  `t1 φ t2 …`), `segment_chars` carácter a carácter (sin fusionar
+  repetidas) y GOP por tramo (esperado vs mejor alternativa).
+- `src-tauri/src/align/engine.rs`: carga del grafo con `ort` 2.0
+  (onnxruntime), mapeo texto→índices (minúsculas, solo letras del
+  inventario) y **recorte de silencios** antes de correr el grafo: los
+  silencios de cola hunden los posteriors del último carácter y la ruta
+  Viterbi terminaba antes de llegar (regresión encontrada con prueba de voz
+  real).
+- Comandos `alignment_status` (¿está instalado el modelo? y dónde) y
+  `align_pronunciation` (alineación de la última toma; grafo cacheado tras
+  la primera carga, `spawn_blocking`, mínimo 0.5 s de audio).
+- UI «Letra a letra»: cada letra con su intervalo, las que el modelo apenas
+  sostiene marcadas (GOP < -4) y aviso cuando falta cola. Si el modelo no
+  está instalado, la vista lo explica con la ruta exacta en vez de fallar.
+- **Instalación manual del modelo, a propósito**: los pesos son CC-BY-NC
+  4.0, así que la app nunca los descarga; el usuario copia `mms-fa.onnx` +
+  `mms-fa-labels.json` a `<app_data_dir>/models` (pasos en
+  `scripts/export_align_onnx.py` / este documento).
+- Pruebas: unitarias del cálculo puro y del mapeo/recorte; una `#[ignore]`
+  que con voz real (`say` de macOS) verifica que el grafo carga y alinea
+  «hello world» — su contrato honesto: los tramos son un **prefijo** de las
+  letras, porque en clips cortos el modelo puede no sostener la última letra
+  (su posterior colapsa en el silencio de cola); la UI comunica esa cola.
+
+### Límites honestos
+
+- GOP por carácter, no por fonema: «th» en "think" se ve como dos letras,
+  no como el fonema /θ/ que cuesta a los hispanohablantes.
+- En palabras muy cortas o con cola de silencio, las últimas letras pueden
+  quedar fuera de los tramos (la UI lo dice).
+- El paso 4 del plan (llevar la alineación a `score_pronunciation` y
+  calibrar con el golden set) queda como siguiente incremento.
