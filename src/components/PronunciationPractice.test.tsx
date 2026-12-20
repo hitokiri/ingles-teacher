@@ -48,6 +48,33 @@ const prosody: ProsodyReport = {
   notes: ['La voz baja al final: asi se dicen las afirmaciones en ingles.'],
 }
 
+/** WAV en base64 de 0.1 s de silencio (el mismo que entrega el mock e2e). */
+function tinyWav(): string {
+  const rate = 16_000
+  const n = rate / 10
+  const bytes = new Uint8Array(44 + n * 2)
+  const dv = new DataView(bytes.buffer)
+  const ascii = (offset: number, text: string) => {
+    for (let i = 0; i < text.length; i += 1) dv.setUint8(offset + i, text.charCodeAt(i))
+  }
+  ascii(0, 'RIFF')
+  dv.setUint32(4, 36 + n * 2, true)
+  ascii(8, 'WAVE')
+  ascii(12, 'fmt ')
+  dv.setUint32(16, 16, true)
+  dv.setUint16(20, 1, true)
+  dv.setUint16(22, 1, true)
+  dv.setUint32(24, rate, true)
+  dv.setUint32(28, rate * 2, true)
+  dv.setUint16(32, 2, true)
+  dv.setUint16(34, 16, true)
+  ascii(36, 'data')
+  dv.setUint32(40, n * 2, true)
+  let binary = ''
+  for (let i = 0; i < bytes.length; i += 1) binary += String.fromCharCode(bytes[i])
+  return btoa(binary)
+}
+
 /** Dispara un evento como si lo emitiera el backend (toma la última suscripción). */
 function emitEvent(event: string, payload: unknown) {
   const calls = mockListen.mock.calls as unknown as Array<[string, (e: { payload: unknown }) => void]>
@@ -168,6 +195,34 @@ describe('PronunciationPractice', () => {
     expect(metrics).toHaveTextContent('92%')
     expect(metrics).toHaveTextContent('128 ppm')
     expect(screen.getByTestId('prosody-notes')).toHaveTextContent('La voz baja al final')
+  })
+
+  it('en veredicto de fallo ofrece escuchar el modelo y la propia toma', async () => {
+    vi.mocked(invoke).mockImplementation(async (cmd: string) => {
+      if (cmd === 'start_listening') return estadoOk
+      if (cmd === 'recorded_seconds') return 1.4
+      if (cmd === 'transcribe_last') return { text: 'sink', segments: [] }
+      if (cmd === 'score_pronunciation') return { ...resultado, verdict: 'review' as const }
+      if (cmd === 'speak_reference') return undefined
+      if (cmd === 'get_last_recording') return tinyWav()
+      return undefined
+    })
+    // jsdom no implementa URLs de Blob: se simulan
+    const create = vi.fn(() => 'blob:toma')
+    window.URL.createObjectURL = create
+
+    render(<PronunciationPractice />)
+    await grabarToma()
+    await userEvent.click(screen.getByTestId('pron-practice'))
+    await waitFor(() => expect(screen.getByTestId('pron-score')).toBeInTheDocument())
+
+    await userEvent.click(screen.getByTestId('pron-speak-model'))
+    await waitFor(() => expect(mockInvoke).toHaveBeenCalledWith('speak_reference', { text: 'think' }))
+
+    await userEvent.click(screen.getByTestId('pron-speak-own'))
+    await waitFor(() => expect(mockInvoke).toHaveBeenCalledWith('get_last_recording'))
+    expect(create).toHaveBeenCalled()
+    expect(screen.getByTestId('pron-speak-own')).toHaveTextContent('Detener la tuya')
   })
 
   it('un fallo del backend se le muestra al usuario', async () => {

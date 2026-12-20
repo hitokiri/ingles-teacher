@@ -577,6 +577,15 @@ h3 {
   margin: 0.2rem 0 0;
 }
 
+/* --- Escuchar modelo vs propia voz (Fase 2) --- */
+
+.pron-listen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
 /* --- Prosodia (Fase 2): contorno de entonación y ritmo --- */
 
 .prosody {

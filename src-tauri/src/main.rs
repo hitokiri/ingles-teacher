@@ -6,6 +6,7 @@ mod models;
 mod prosody;
 mod pronounce;
 mod stt;
+mod tts;
 mod types;
 
 use commands::AudioState;
@@ -61,6 +62,8 @@ fn main() {
             commands::transcribe_last,
             commands::score_pronunciation,
             commands::analyze_prosody,
+            commands::speak_reference,
+            commands::get_last_recording,
         ])
         .build(tauri::generate_context!())
         .expect("error while running tauri application")

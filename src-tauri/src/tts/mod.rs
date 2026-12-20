@@ -1,0 +1,152 @@
+//! Audio de referencia: pronunciar la palabra modelo para comparar.
+//!
+//! En macOS se apoya en la síntesis local del sistema (`say`): sin red, sin
+//! disco y sin dependencias nuevas; la voz la genera la máquina. En otras
+//! plataformas el backend será TTS local empaquetado (sherpa-onnx con voces
+//! Piper/Kokoro, ver docs/PLAN.md §3); mientras tanto devuelve un error
+//! claro en vez de fingir que funciona.
+//!
+//! Privacidad (docs/SEGURIDAD.md): el texto que se habla es la palabra que
+//! la persona escribió en la interfaz; nunca sale del proceso ni de la
+//! máquina.
+
+use std::process::Command;
+use std::sync::OnceLock;
+
+/// Voces inglesas preferidas, en orden (las de mejor calidad conocida en macOS).
+const PREFERRED_VOICES: [&str; 4] = ["Samantha", "Alex", "Daniel", "Ava"];
+
+/// Palabras por minuto de habla: un punto más lento que el default, porque
+/// quien practica necesita separar los fonemas.
+const RATE: i32 = 150;
+
+/// Limita el texto a lo que una palabra o frase de práctica necesita y a
+/// caracteres que `say` no interpreta como sintaxis propia. Los saltos de
+/// línea y tabuladores se vuelven espacios (no desaparecen: "a\nb" es "a b",
+/// no "ab").
+pub fn sanitize(text: &str) -> String {
+    text.chars()
+        .map(|c| if c.is_whitespace() { ' ' } else { c })
+        .filter(|c| c.is_ascii_alphanumeric() || matches!(c, ' ' | '\'' | '.' | ',' | '-'))
+        .collect::<String>()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// Voces inglesas disponibles en el sistema, cacheadas.
+fn english_voices() -> Result<Vec<String>, String> {
+    static VOICES: OnceLock<Result<Vec<String>, String>> = OnceLock::new();
+    VOICES
+        .get_or_init(|| {
+            #[cfg(target_os = "macos")]
+            {
+                let output = Command::new("/usr/bin/say")
+                    .arg("-v")
+                    .arg("?")
+                    .output()
+                    .map_err(|e| format!("No se pudo preguntar por las voces del sistema: {e}"))?;
+                let stdout = String::from_utf8_lossy(&output.stdout).to_string();
+                // Cada línea: «Nombre    en_US    # comentario»
+                let voices: Vec<String> = stdout
+                    .lines()
+                    .filter_map(|line| {
+                        let mut tokens = line.split_whitespace();
+                        let name = tokens.next()?;
+                        let locale = tokens.next()?;
+                        if locale.starts_with("en") {
+                            Some(name.to_string())
+                        } else {
+                            None
+                        }
+                    })
+                    .collect();
+                Ok(voices)
+            }
+            #[cfg(not(target_os = "macos"))]
+            {
+                Err("El audio de referencia llegará a esta plataforma con TTS local empacado (sherpa-onnx)".to_string())
+            }
+        })
+        .clone()
+}
+
+/// Elige la voz con la que se hablará: la preferida disponible o la primera
+/// inglesa del sistema.
+fn pick_voice(voices: &[String]) -> Result<String, String> {
+    for preferred in PREFERRED_VOICES {
+        if voices.iter().any(|v| v == preferred) {
+            return Ok(preferred.to_string());
+        }
+    }
+    voices
+        .first()
+        .cloned()
+        .ok_or_else(|| "No hay ninguna voz inglesa instalada en el sistema".to_string())
+}
+
+/// Habla `text` en voz alta con la síntesis local. Bloquea hasta terminar de
+/// hablar (el comando lo corre fuera del hilo principal).
+pub fn speak(text: &str) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    {
+        let clean = sanitize(text);
+        if clean.is_empty() {
+            return Err("No hay texto que pronunciar".to_string());
+        }
+        let voices = english_voices()?;
+        let voice = pick_voice(&voices)?;
+        // Un guion inicial se interpretaría como opción de `say`
+        let text = if clean.starts_with('-') { format!(" {clean}") } else { clean };
+        let status = Command::new("/usr/bin/say")
+            .arg("-v")
+            .arg(&voice)
+            .arg("-r")
+            .arg(RATE.to_string())
+            .arg(&text)
+            .status()
+            .map_err(|e| format!("No se pudo hablar: {e}"))?;
+        if status.success() {
+            Ok(())
+        } else {
+            Err("La síntesis de voz del sistema falló".to_string())
+        }
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = text;
+        Err("El audio de referencia llegará a esta plataforma con TTS local empacado (sherpa-onnx)".to_string())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn el_sanitize_deja_solo_lo_que_se_puede_hablar() {
+        assert_eq!(sanitize("think"), "think");
+        assert_eq!(sanitize("  hola, mundo.  "), "hola, mundo.");
+        // Comillas de control y saltos de línea desaparecen
+        assert_eq!(sanitize("a\nb\tc"), "a b c");
+        assert_eq!(sanitize(""), "");
+    }
+
+    #[test]
+    fn se_prefera_la_voz_conocida() {
+        let voices = vec!["Karen".to_string(), "Samantha".to_string()];
+        assert_eq!(pick_voice(&voices).unwrap(), "Samantha");
+    }
+
+    #[test]
+    fn sin_voces_preferidas_se_usa_la_primera_inglesa() {
+        let voices = vec!["Moira".to_string()];
+        assert_eq!(pick_voice(&voices).unwrap(), "Moira");
+    }
+
+    #[test]
+    fn sin_ninguna_voz_es_un_error_claro() {
+        let error = pick_voice(&[]).unwrap_err();
+        assert!(error.contains("voz inglesa"));
+    }
+}

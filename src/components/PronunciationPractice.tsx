@@ -2,9 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import {
   EVENTS,
   analyzeProsody,
+  getLastRecordingWav,
   onEvent,
   recordedSeconds,
   scorePronunciation,
+  speakReference,
   startListening,
   stopListening,
   transcribeLast,
@@ -220,15 +222,81 @@ export default function PronunciationPractice() {
         </p>
       )}
 
-      {result && <PronunciationResult result={result} />}
+      {result && <PronunciationResult result={result} onError={setError} />}
       {prosody && <ProsodyPanel report={prosody} />}
     </section>
   )
 }
 
-/** Desglose del resultado: score grande, veredicto, IPA y consejos. */
-function PronunciationResult({ result }: { result: PronunciationScore }) {
+/** Veredictos en los que conviene comparar escuchando (modelo vs propia voz). */
+const LISTEN_VERDICTS: Verdict[] = ['review', 'wrong']
+
+/**
+ * Desglose del resultado: score grande, veredicto, IPA y consejos.
+ * En veredictos de fallo añade las dos escuchas: cómo se dice y cómo lo dijiste.
+ */
+function PronunciationResult({
+  result,
+  onError,
+}: {
+  result: PronunciationScore
+  onError: (message: string) => void
+}) {
   const verdict = VERDICT_UI[result.verdict]
+  const [speaking, setSpeaking] = useState(false)
+  const [ownPlaying, setOwnPlaying] = useState(false)
+  const audioRef = useRef<HTMLAudioElement | null>(null)
+  const urlRef = useRef<string | null>(null)
+
+  // Al desmontar, nada de audio queda sonando ni URLs de Blob vivas
+  useEffect(
+    () => () => {
+      audioRef.current?.pause()
+      if (urlRef.current) URL.revokeObjectURL(urlRef.current)
+    },
+    [],
+  )
+
+  async function speakModel() {
+    setSpeaking(true)
+    try {
+      await speakReference(result.target)
+    } catch (e) {
+      onError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setSpeaking(false)
+    }
+  }
+
+  /** Reproduce (o detiene) la propia toma; la primera vez pide el WAV al backend. */
+  async function toggleOwn() {
+    try {
+      if (ownPlaying) {
+        audioRef.current?.pause()
+        setOwnPlaying(false)
+        return
+      }
+      if (audioRef.current) {
+        audioRef.current.currentTime = 0
+        await audioRef.current.play()
+        setOwnPlaying(true)
+        return
+      }
+      const base64 = await getLastRecordingWav()
+      const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0))
+      const url = URL.createObjectURL(new Blob([bytes], { type: 'audio/wav' }))
+      urlRef.current = url
+      const audio = new Audio(url)
+      audio.onended = () => setOwnPlaying(false)
+      audioRef.current = audio
+      await audio.play()
+      setOwnPlaying(true)
+    } catch (e) {
+      setOwnPlaying(false)
+      onError(e instanceof Error ? e.message : String(e))
+    }
+  }
+
   return (
     <div data-testid="pron-result">
       <p className="pron-score" data-testid="pron-score" data-verdict={result.verdict}>
@@ -238,6 +306,29 @@ function PronunciationResult({ result }: { result: PronunciationScore }) {
       <p className="pron-verdict" data-verdict={result.verdict} data-testid="pron-verdict">
         <strong>{verdict.label}</strong> {verdict.action}
       </p>
+
+      {LISTEN_VERDICTS.includes(result.verdict) && (
+        <div className="pron-listen" data-testid="pron-listen">
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={speakModel}
+            disabled={speaking}
+            data-testid="pron-speak-model"
+          >
+            {speaking ? 'Sonando…' : 'Escuchar cómo se dice'}
+          </button>
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={toggleOwn}
+            data-testid="pron-speak-own"
+          >
+            {ownPlaying ? 'Detener la tuya' : 'Escuchar cómo lo dijiste'}
+          </button>
+        </div>
+      )}
+
       <p className="hint" data-testid="pron-heard">
         Oí: «{result.heard}»
       </p>

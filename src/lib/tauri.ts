@@ -235,6 +235,16 @@ export async function analyzeProsody(words?: number): Promise<ProsodyReport> {
   return invoke<ProsodyReport>('analyze_prosody', { words: words ?? null })
 }
 
+/** Pronuncia la palabra modelo con la síntesis local del sistema (sin red). */
+export async function speakReference(text: string): Promise<void> {
+  return invoke<void>('speak_reference', { text })
+}
+
+/** La última grabación como WAV en base64 (solo memoria, para reproducirla). */
+export async function getLastRecordingWav(): Promise<string> {
+  return invoke<string>('get_last_recording')
+}
+
 /** Suscripcion a un evento del backend; devuelve la funcion para cancelarla. */
 export async function onEvent<T>(event: string, callback: (payload: T) => void): Promise<() => void> {
   const unlisten = await listen<T>(event, (e) => callback(e.payload))

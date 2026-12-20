@@ -2,6 +2,7 @@
 
 use std::sync::{Arc, Mutex};
 
+use base64::Engine as _;
 use tauri::{AppHandle, Emitter, State};
 
 use crate::audio::{
@@ -11,6 +12,7 @@ use crate::audio::{
 use crate::models::{ModelInfo, ModelManager};
 use crate::prosody::{self, ProsodyReport};
 use crate::pronounce::{self, PronunciationScore};
+use crate::tts;
 use crate::stt::{Transcription, WhisperEngine};
 use crate::types::Health;
 
@@ -202,4 +204,41 @@ pub async fn analyze_prosody(
     tauri::async_runtime::spawn_blocking(move || prosody::analyze(&samples, SAMPLE_RATE, words))
         .await
         .map_err(|e| format!("El análisis de prosodia falló: {e}"))
+}
+
+/// Pronuncia la palabra o frase modelo con la síntesis local del sistema.
+/// Sin red y sin disco: la voz la genera la máquina (docs/SEGURIDAD.md).
+/// Bloquea hasta terminar de hablar, por eso corre fuera del hilo principal.
+#[tauri::command]
+pub async fn speak_reference(text: String) -> Result<(), String> {
+    let clean = tts::sanitize(&text);
+    if clean.is_empty() {
+        return Err("No hay texto que pronunciar".to_string())
+    }
+    tauri::async_runtime::spawn_blocking(move || tts::speak(&clean))
+        .await
+        .map_err(|e| format!("No se pudo pronunciar: {e}"))?
+}
+
+/// La última grabación como WAV en base64, para que la interfaz la reproduzca
+/// y quien practica compares su voz con la del modelo. Solo memoria: el WAV
+/// se construye y se envía por IPC, nunca se escribe a disco.
+#[tauri::command]
+pub async fn get_last_recording(state: State<'_, AudioState>) -> Result<String, String> {
+    let samples = state
+        .buffer
+        .lock()
+        .map(|buffer| buffer.clone())
+        .map_err(|_| "La grabación está ocupada".to_string())?;
+
+    if samples.len() < SAMPLE_RATE as usize / 2 {
+        return Err("Graba al menos medio segundo primero".to_string());
+    }
+
+    tauri::async_runtime::spawn_blocking(move || {
+        let wav = crate::audio::wav::to_wav(&samples, SAMPLE_RATE);
+        Ok::<String, String>(base64::engine::general_purpose::STANDARD.encode(wav))
+    })
+    .await
+    .map_err(|e| format!("No se pudo preparar el audio: {e}"))?
 }

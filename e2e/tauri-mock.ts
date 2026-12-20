@@ -221,6 +221,37 @@ const mockInvoke = (cmd, args) => {
       })
     }
 
+    case 'speak_reference':
+      // La síntesis real habla en voz alta; en e2e solo se verifica el contrato
+      return Promise.resolve(undefined)
+
+    case 'get_last_recording': {
+      // WAV PCM16 de 0.1 s de silencio a 16 kHz, como entregaría el backend
+      const rate = 16000
+      const n = rate / 10
+      const bytes = new Uint8Array(44 + n * 2)
+      const dv = new DataView(bytes.buffer)
+      const ascii = (offset, text) => {
+        for (let i = 0; i < text.length; i += 1) dv.setUint8(offset + i, text.charCodeAt(i))
+      }
+      ascii(0, 'RIFF')
+      dv.setUint32(4, 36 + n * 2, true)
+      ascii(8, 'WAVE')
+      ascii(12, 'fmt ')
+      dv.setUint32(16, 16, true)
+      dv.setUint16(20, 1, true)
+      dv.setUint16(22, 1, true)
+      dv.setUint32(24, rate, true)
+      dv.setUint32(28, rate * 2, true)
+      dv.setUint16(32, 2, true)
+      dv.setUint16(34, 16, true)
+      ascii(36, 'data')
+      dv.setUint32(40, n * 2, true)
+      let binary = ''
+      for (let i = 0; i < bytes.length; i += 1) binary += String.fromCharCode(bytes[i])
+      return Promise.resolve(btoa(binary))
+    }
+
     case 'analyze_prosody': {
       // Espejo del contrato Rust (prosody/mod.rs), determinista:
       // contorno bajante (entonacion de afirmacion)

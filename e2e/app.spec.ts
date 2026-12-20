@@ -199,3 +199,32 @@ test('la prosodia de la toma muestra contorno, métricas y notas', async ({ page
   await expect(metrics).toContainText('128 ppm')
   await expect(page.getByTestId('prosody-notes')).toContainText('La voz baja al final')
 })
+
+test('en veredicto de fallo se ofrece escuchar el modelo y la propia toma', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('__e2e_heard__', 'sink'))
+  await page.goto('/')
+
+  await page.getByTestId('model-tiny').getByRole('button', { name: 'Descargar' }).click()
+  await expect(page.getByTestId('models-note')).toContainText('descargado', { timeout: 5000 })
+
+  await page.getByTestId('pron-target').fill('think')
+  await page.getByTestId('pron-record').click()
+  await expect(page.getByTestId('pron-record')).toHaveText('Detener')
+  await page.getByTestId('pron-record').click()
+  await expect(page.getByTestId('pron-record')).toHaveText('Grabar')
+
+  await page.getByTestId('pron-practice').click()
+  await expect(page.getByTestId('pron-score')).toContainText('62')
+
+  // El mock puntúa 62 (repasar): las dos escuchas aparecen
+  await expect(page.getByTestId('pron-speak-model')).toBeVisible()
+  await expect(page.getByTestId('pron-speak-own')).toBeVisible()
+
+  await page.getByTestId('pron-speak-model').click()
+  await expect(page.getByTestId('pron-speak-model')).toHaveText('Escuchar cómo se dice', { timeout: 5000 })
+
+  await page.getByTestId('pron-speak-own').click()
+  // El WAV simulado dura 0.1 s: al terminar el botón vuelve y no hay error
+  await expect(page.getByTestId('pron-speak-own')).toHaveText('Escuchar cómo lo dijiste', { timeout: 5000 })
+  await expect(page.getByTestId('pron-error')).toHaveCount(0)
+})

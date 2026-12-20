@@ -8,6 +8,7 @@
 #![allow(dead_code)]
 
 pub mod capture;
+pub mod wav;
 
 use crate::types::AudioStatus;
 

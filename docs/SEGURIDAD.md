@@ -58,6 +58,17 @@ portapapeles ni enlaces. Los comandos propios no requieren permisos extra.
 | `start_listening` | abre el micrófono | medio: solo se ejecuta con acción explícita del usuario |
 | `stop_listening` | cierra el micrófono | ninguno |
 | `audio_state` | consulta si se está escuchando | ninguno |
+| `recorded_seconds` | duración de la última toma | ninguno (solo lectura) |
+| `list_models` | catálogo de modelos | ninguno |
+| `download_model` | descarga un modelo con SHA-256 | medio: red opt-in del usuario, SHA verificado |
+| `cancel_download` | cancela una descarga | ninguno |
+| `select_model` | marca modelo activo | ninguno |
+| `delete_model` | borra un modelo de disco | bajo: solo borra dentro de `<app_data_dir>/models` |
+| `transcribe_last` | transcribe la última toma | ninguno: audio solo en memoria |
+| `score_pronunciation` | compara fonemas objetivo vs oído | ninguno (cálculo puro) |
+| `analyze_prosody` | entonación y ritmo de la última toma | ninguno (cálculo puro en memoria) |
+| `speak_reference` | pronuncia la palabra modelo con la síntesis local | bajo: ejecuta `/usr/bin/say` con texto saneado (sin shell, sin red) |
+| `get_last_recording` | la última toma como WAV en base64 | ninguno: solo memoria, sin disco |
 
 Regla: todo comando nuevo que toque disco, red o modelos debe pasar por esta tabla y
 justificarse aquí.
@@ -82,6 +93,12 @@ justificarse aquí.
 - En macOS el bundle incluye `NSMicrophoneUsageDescription` (`src-tauri/Info.plist`), obligatorio
   para que el sistema muestre el permiso y no mate la app.
 - Los logs registran el **nombre del dispositivo** y la frecuencia, nunca el contenido del audio.
+- El audio de referencia ("escuchar cómo se dice") sale de la **síntesis local del
+  sistema** (en macOS, `/usr/bin/say`): sin red y sin disco; el texto que se habla es
+  la palabra que la persona escribió en la interfaz.
+- Reproducir la propia toma ("escuchar cómo lo dijiste") construye el WAV en memoria
+  y lo envía por IPC; la interfaz lo reproduce desde un Blob y lo libera al desmontar.
+  Tampoco se escribe a disco.
 
 ### 2.6 Red
 
