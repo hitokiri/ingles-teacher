@@ -5,10 +5,14 @@
 >
 > **Progreso:** Fase 0 completa (captura `cpal`, VAD de energía, STT whisper-rs con
 > descarga de modelos), Fase 1 entregada (scoring de pronunciación con CMU + confusiones
-> es→en), primer incremento de F2 entregado (prosodia por DSP). La alineación forzada
-> ONNX quedó decidida con medidas en mano en [`docs/FASE2.md`](FASE2.md) y es el
-> siguiente paso. La seguridad está documentada en [`docs/SEGURIDAD.md`](SEGURIDAD.md)
-> y el sistema visual en [`DESIGN.md`](../DESIGN.md).
+> es→en), primer incremento de F2 entregado (prosodia por DSP). El bucle de conversación
+> (M4) tiene su primer incremento entregado (2026-12-20): vista `Conversation`, micrófono
+> con VAD → STT → compañero local (Qwen3.5 GGUF descargable desde la app), temas de
+> charla y lectura TTS. La alineación forzada ONNX quedó decidida con medidas en mano en
+> [`docs/FASE2.md`](FASE2.md) y es el siguiente paso. La seguridad está documentada en
+> [`docs/SEGURIDAD.md`](SEGURIDAD.md) y el sistema visual en [`DESIGN.md`](../DESIGN.md).
+>
+> **Dónde nos quedamos y qué sigue: §14.**
 
 ---
 
@@ -381,7 +385,9 @@ Diseño: cada juego emite eventos al módulo `progress` (aciertos, errores, tiem
 - [x] Matriz de confusiones es→en con consejos de articulación en español (IPA).
 - [x] Pantalla "pronunciación": palabra objetivo → grabar → score → veredicto → consejo → repetir (+ escuchas modelo/propia voz desde 2026-12-20).
 - [x] Corpus de test del scorer con señales y datos sintéticos (64 pruebas Rust).
-- [ ] Conversación half-duplex: TTS del compañero + STT + LLM local con prompt de compañero.
+- [x] Conversación (M4, primer incremento, 2026-12-20): vista `Conversation` con chat,
+      micrófono → VAD → STT → compañero local (worker `ingles-llm-worker` con Qwen3.5
+      GGUF descargable desde la app), temas de charla y lectura TTS explícita.
 - **Entregable pendiente:** sesión completa de 5 min hablando con la app, con corrección y score.
 
 ### Fase 2 — Vocabulario, diccionario y SRS
@@ -433,8 +439,49 @@ Diseño: cada juego emite eventos al módulo `progress` (aciertos, errores, tiem
 
 (Actualizado 2026-12-20; el historial del scaffold quedó en git.)
 
-1. **Export ONNX de la alineación forzada** (dev, offline): wav2vec2 MMS-FA(en) → ONNX, según `docs/FASE2.md`.
-2. Módulo `src-tauri/src/align/`: segmentación CTC + Viterbi sobre el inventario CMU; tiempos y posterior por fonema.
-3. GOP casero desde los posteriors (esperado vs segundo lugar) e integración en `score_pronunciation`.
-4. Modo conversación (M4): sherpa-onnx streaming + LLM local (llama.cpp) con corrección diferida.
-5. Corpus golden set (PLAN §5.7) para calibrar umbrales del scoring y del GOP.
+### Dónde nos quedamos (sesión de conversación, 2026-12-20)
+
+Entregado y pusheado del bucle de conversación (M4):
+
+- Vista `src/pages/Conversation.tsx`: chat, «🎙️ Hablar» (VAD emite `turn-complete`
+  → `transcribe_last` → auto-envío al compañero), «🔊 Escuchar» por respuesta y
+  temas de charla (`src/lib/topics.ts`: sugeridos, 🎲 al azar, propios en
+  localStorage).
+- Compañero local: worker `ingles-llm-worker` en proceso aparte (colisión de ggml
+  con whisper.cpp) y catálogo de Qwen3.5 GGUF descargable desde la app con
+  progreso/SHA-256/cancelar (commit `3994ce0`).
+- Fixes de calidad ya en rama: fuera `[BLANK_AUDIO]` en el origen (`stt/mod.rs`,
+  commit `d6af855`); reglas anti-bucle y anti-pasado-inventado en el prompt
+  (`llm/mod.rs`); sin veto de `<think>` en el muestreo porque corrompía la
+  generación (commit `b9e9712`); el compañero se queda en el tema y no se
+  inventa vida propia (commit `dc50057`).
+
+**Siguiente paso inmediato — corte temprano del extravío de razonamiento**
+(diseño listo, aún sin implementar). Síntoma medido en uso real: con prompt
+completo + historial, el Qwen3.5-2B se distrae pensando en ~50 % de los
+intentos y se come los 512 tokens (~6 s de espera por extravío). Hechura en
+`src-tauri/llm-worker/src/infer.rs` (`generate_once`):
+
+- Constante `THINK_ABORT_TOKENS: usize = 128`.
+- En el loop de generación, tras `generated += 1` y antes del decode: si
+  `generated >= THINK_ABORT_TOKENS` y `String::from_utf8_lossy(&out)` empieza
+  (tras `trim_start`) con `<think>` y todavía no contiene `</think>`, hacer
+  `break`.
+- No hace falta señal nueva: el texto parcial sin cierre hace que
+  `clean_response` devuelva `None` y `chat` ya reintenta con otra semilla.
+  El cambio solo abarata cada extravío de ~6 s a ~1.5 s.
+- Por qué 128 es seguro: el bloque vacío `<think>\n\n</think>` cierra en ~6
+  tokens; los extravíos medidos nunca cierran (llegan al presupuesto entero).
+  Riesgo residual: razonamiento legítimo que cierre entre 128 y 512 tokens
+  (no observado).
+- Verificación: conversación real multi-turno contando reintentos en stderr
+  del worker (mismo patrón del script Python usado en `d6af855`).
+
+Después de eso, por prioridad:
+
+1. Si el 2B sigue divagando tras el corte, el salto al **Qwen3.5-4B-Q4_K_M**
+   del catálogo (~2.6 GB; el M4 Pro con 24 GB lo corre cómodo) es la
+   escalera natural para sostener el hilo.
+2. Integrar la alineación forzada en `score_pronunciation` (ver `docs/FASE2.md`).
+3. Corpus golden set (PLAN §5.7) para calibrar umbrales del scoring y del GOP.
+4. Benchmark WER pendiente de Fase 0.
